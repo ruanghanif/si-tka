@@ -1,0 +1,695 @@
+/**
+ * views-murid.js — Portal Murid SI-TKA:
+ * 1. Beranda Murid (4 KPI, 2 SVG Grafik, Katalog Paket Gratis & Premium Bergembok, Pagination)
+ * 2. Materi Belajar (Filter, Pencarian, Card Anti-Wrap, Modal Reader, Pagination)
+ * 3. Latihan & Simulasi TKA + Modal Pembayaran QRIS Statis Unik Per Anak & Input Kode Khusus
+ * 4. Notifikasi & Menu Kode Akses Saya (Kode dari Admin + 1-klik Buka Gembok, Pagination)
+ * 5. Ruang Ujian Mode TKA Asli (Fullscreen 70/30 Desktop & Drawer Mobile, Ragu-ragu, Timer, Layar Jeda 60 Menit)
+ * 6. Riwayat Nilai, Pembahasan Soal Berpaginasi & Unduh Rapor PDF
+ */
+(function () {
+  var SI = window.SI, Ikon = window.Ikon, esc = SI.esc;
+
+  // Helper kartu paket proporsional anti-overflow & anti-wrap
+  function renderPaketCard(pk) {
+    var isPrem = pk.tipe_akses === 'Premium';
+    var badgeHtml = !isPrem
+      ? '<span class="badge badge-free">GRATIS</span>'
+      : (pk.terbuka
+        ? '<span class="badge badge-ok">' + Ikon('unlock', 12) + '<span>TERBUKA</span></span>'
+        : '<span class="badge badge-premium">' + Ikon('lock', 12) + '<span>PREMIUM</span></span>');
+
+    var btnHtml = pk.terbuka
+      ? '<button type="button" class="btn btn-primary btn-sm" data-mulai-ujian="' + esc(pk.id) + '">' + Ikon('clipboard-check', 15) + '<span>Mulai Ujian</span></button>'
+      : '<button type="button" class="btn btn-accent btn-sm" data-buka-premium="' + esc(pk.id) + '">' + Ikon('lock', 15) + '<span>' + (pk.status_transaksi === 'Kode_Diterbitkan' ? 'Masukkan Kode' : 'Buka Gembok') + '</span></button>';
+
+    return '<article class="card card-interactive">' +
+      '<div class="card-head"><h3 class="card-title" title="' + esc(pk.nama_paket) + '">' + esc(pk.nama_paket) + '</h3>' + badgeHtml + '</div>' +
+      '<p class="card-desc">' + esc(pk.deskripsi || 'Latihan persiapan ujian TKA SMP/MTs.') + '</p>' +
+      '<div class="card-meta">' +
+        '<span class="meta-chip">' + Ikon('file-text', 13) + '<span>' + (pk.jumlah_soal || 0) + ' Soal</span></span>' +
+        '<span class="meta-chip">' + Ikon('clock', 13) + '<span>' + (pk.durasi_total_menit || 60) + ' Mnt</span></span>' +
+        '<span class="meta-chip">' + Ikon('hourglass', 13) + '<span>Jeda ' + (pk.jeda_transisi_menit || 60) + 'm</span></span>' +
+      '</div>' +
+      '<div class="card-foot">' +
+        '<span class="meta-chip" style="background:transparent;padding-left:0;font-weight:700;color:var(--primary)">' + (isPrem ? SI.formatRupiah(pk.harga_dasar) : 'Akses Gratis') + '</span>' +
+        btnHtml +
+      '</div>' +
+    '</article>';
+  }
+
+  // Modal Pembayaran QRIS Statis Unik Per Anak & Input Kode Khusus Pembuka Gembok
+  function bukaModalPremium(paketId, paketObj) {
+    SI.T('bayar.ajukan', { paket_id: paketId }).then(function (trx) {
+      var me = SI.Sesi.me || {};
+      var qrisSrc = trx.qris_url || SI.buatQrisSvgDataUrl(trx.qris_label || 'QRIS-UNIK', trx.nominal_tagihan, me.nama_lengkap);
+      var statusBadge = trx.status_bayar === 'Kode_Diterbitkan'
+        ? '<span class="badge badge-ok">Kode Khusus Siap Dipakai!</span>'
+        : (trx.status_bayar === 'Menunggu_Verifikasi'
+          ? '<span class="badge badge-warn">Menunggu Verifikasi Admin</span>'
+          : '<span class="badge badge-info">Menunggu Pembayaran QRIS</span>');
+
+      SI.Modal.buka({
+        judul: 'Buka Gembok — ' + ((paketObj && paketObj.nama_paket) || 'Simulasi Intensif TKA'),
+        besar: true,
+        html:
+          '<div class="grid-2" style="margin-bottom:0">' +
+            '<div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+                '<strong>1. Pindai QRIS Khusus Anda</strong>' + statusBadge +
+              '</div>' +
+              '<div class="qris-frame">' +
+                '<img src="' + qrisSrc + '" alt="QRIS Unik Murid" style="width:210px;margin:0 auto 10px;border-radius:10px">' +
+                '<div style="font-size:13px;color:var(--muted)">Nominal Unik Murid:</div>' +
+                '<div class="mono" style="font-size:20px;font-weight:800;color:var(--primary);margin:2px 0 8px">' + SI.formatRupiah(trx.nominal_tagihan) + '</div>' +
+                '<a class="btn btn-secondary btn-sm" href="' + qrisSrc + '" download="QRIS-' + esc(trx.qris_label || trx.id) + '.svg">' + Ikon('download', 14) + '<span>Simpan Gambar QRIS</span></a>' +
+              '</div>' +
+              '<p class="field-hint" style="margin-top:10px">QRIS dan nominal di atas dibuat khusus untuk akun <strong>' + esc(me.nama_lengkap) + '</strong> agar Admin mudah memverifikasi.</p>' +
+            '</div>' +
+            '<div>' +
+              '<strong style="display:block;margin-bottom:10px">2. Unggah Bukti Transfer QRIS</strong>' +
+              '<label class="dropzone" for="inBuktiBayar" style="display:block;margin-bottom:10px">' +
+                Ikon('upload', 22) + '<div style="margin-top:6px;font-weight:600;font-size:13.5px" id="lblBuktiNama">Pilih tangkapan layar bukti bayar (JPG/PNG)</div>' +
+                '<input type="file" id="inBuktiBayar" accept="image/*" style="display:none">' +
+              '</label>' +
+              '<button type="button" class="btn btn-primary btn-block" id="btnKirimBukti" style="margin-bottom:16px">Kirim Bukti ke Admin</button>' +
+              '<div class="card" style="background:#FFFBEB;border-color:#FDE68A;padding:14px">' +
+                '<strong style="display:block;font-size:14px;color:#92400E;margin-bottom:6px">3. Sudah Terima Kode Khusus dari Admin?</strong>' +
+                '<p style="margin:0 0 10px;font-size:12.5px;color:#78350F">Kode Khusus juga otomatis muncul di menu <strong>Kode Akses Saya</strong> & lonceng notifikasi setelah Admin menyetujui.</p>' +
+                '<div style="display:flex;gap:8px">' +
+                  '<input class="input mono" id="inKodeKlaim" value="' + esc(trx.status_bayar === 'Kode_Diterbitkan' ? (trx.kode_khusus || '') : '') + '" placeholder="Contoh: TKA-8492-PRO">' +
+                  '<button type="button" class="btn btn-success" id="btnKlaimKode">Buka</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>',
+        onReady: function () {
+          var fileTerpilih = null;
+          document.getElementById('inBuktiBayar').addEventListener('change', function (e) {
+            fileTerpilih = e.target.files[0] || null;
+            if (fileTerpilih) document.getElementById('lblBuktiNama').textContent = fileTerpilih.name;
+          });
+          document.getElementById('btnKirimBukti').addEventListener('click', function () {
+            if (!fileTerpilih) { SI.Toast.warn('Pilih gambar bukti transfer terlebih dahulu.'); return; }
+            var btn = this; btn.disabled = true; btn.textContent = 'Mengunggah...';
+            SI.bacaFileBase64(fileTerpilih).then(function (f) {
+              return SI.T('bayar.unggahBukti', { transaksi_id: trx.id, bukti_base64: f.base64, bukti_mime: f.type });
+            }).then(function () {
+              SI.Toast.ok('Bukti pembayaran terkirim! Tunggu Kode Khusus dari Admin di Notifikasi.');
+              SI.Modal.tutup();
+              SI.Router.muatUlang();
+            }).catch(function (ex) { SI.Toast.err(ex.message); btn.disabled = false; btn.textContent = 'Kirim Bukti ke Admin'; });
+          });
+          document.getElementById('btnKlaimKode').addEventListener('click', function () {
+            var kode = document.getElementById('inKodeKlaim').value.trim();
+            if (!kode) { SI.Toast.warn('Masukkan Kode Khusus terlebih dahulu.'); return; }
+            SI.T('bayar.klaimKode', { kode_khusus: kode, paket_id: paketId }, { sesudah: [['auth.boot', {}]] }).then(function (r) {
+              SI.Toast.ok('Gembok berhasil dibuka! Paket Simulasi Intensif siap dikerjakan.');
+              SI.Modal.tutup();
+              window.Shell.terpasang = false;
+              SI.Router.muatUlang();
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          });
+        }
+      });
+    }).catch(function (ex) { SI.Toast.err(ex.message); });
+  }
+
+  function ikatAksiPaket(container, paketList) {
+    container.addEventListener('click', function (e) {
+      var bMulai = e.target.closest('[data-mulai-ujian]');
+      if (bMulai) {
+        location.hash = '#/ujian/' + bMulai.getAttribute('data-mulai-ujian');
+        return;
+      }
+      var bPrem = e.target.closest('[data-buka-premium]');
+      if (bPrem) {
+        var pid = bPrem.getAttribute('data-buka-premium');
+        var pk = (paketList || []).find(function (x) { return x.id === pid; });
+        bukaModalPremium(pid, pk);
+      }
+    });
+  }
+
+  // ---------- 1. BERANDA MURID ----------
+  SI.Router.daftar('murid-dashboard', {
+    judul: 'Beranda Belajar',
+    role: 'murid',
+    muat: function () { return [['murid.dashboard', {}], ['paket.list', { page: 1, perPage: 6 }]]; },
+    render: function (ctx) {
+      var page = ctx.st.page || 1;
+      var tipe = ctx.st.tipe || '';
+      return Promise.all([
+        SI.Q('murid.dashboard', {}),
+        SI.Q('paket.list', { page: page, perPage: 6, tipe: tipe })
+      ]).then(function (res) {
+        if (ctx.basi()) return;
+        var dash = res[0], pakets = res[1];
+        var k = dash.kpi || {};
+        var bannerKode = k.kode_siap > 0
+          ? '<div class="card" style="background:#F0FDFA;border-color:#99F6E4;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+              '<div style="display:flex;align-items:center;gap:12px"><div class="kpi-ico teal">' + Ikon('key', 20) + '</div><div><strong>Ada ' + k.kode_siap + ' Kode Khusus Siap Digunakan!</strong><div style="font-size:13px;color:var(--muted)">Admin telah menerbitkan kode pembuka gembok Simulasi Intensif TKA Anda.</div></div></div>' +
+              '<a href="#/murid-kode" class="btn btn-success btn-sm">Buka Menu Kode Akses</a>' +
+            '</div>'
+          : '';
+
+        ctx.el.innerHTML =
+          bannerKode +
+          '<div class="grid-kpi">' +
+            '<div class="kpi-card"><div class="kpi-ico">' + Ikon('book-open', 20) + '</div><div class="kpi-body"><div class="kpi-label">Modul Materi</div><div class="kpi-val">' + (k.total_materi || 0) + '</div></div></div>' +
+            '<div class="kpi-card"><div class="kpi-ico teal">' + Ikon('trending-up', 20) + '</div><div class="kpi-body"><div class="kpi-label">Rata-Rata Skor</div><div class="kpi-val">' + (k.rata_skor || 0) + '</div></div></div>' +
+            '<div class="kpi-card"><div class="kpi-ico slate">' + Ikon('clipboard-check', 20) + '</div><div class="kpi-body"><div class="kpi-label">Simulasi Selesai</div><div class="kpi-val">' + (k.total_simulasi || 0) + '</div></div></div>' +
+            '<div class="kpi-card"><div class="kpi-ico amber">' + Ikon('unlock', 20) + '</div><div class="kpi-body"><div class="kpi-label">Paket Premium Aktif</div><div class="kpi-val">' + (k.premium_terbuka || 0) + '</div></div></div>' +
+          '</div>' +
+          '<div class="grid-charts">' +
+            '<div class="card"><div class="card-head"><h3 class="card-title">Perkembangan Skor Latihan & TKA</h3><span class="badge badge-info">Riwayat Terakhir</span></div>' +
+              SI.Charts.line((dash.grafik_tren || []).map(function (x) { return { label: x.label, val: x.skor }; })) +
+            '</div>' +
+            '<div class="card"><div class="card-head"><h3 class="card-title">Penguasaan Per Topik TKA</h3><span class="badge badge-ok">Skor %</span></div>' +
+              SI.Charts.bar((dash.grafik_mapel || []).map(function (x) { return { label: x.label, val: x.skor }; }), { maxY: 100, suffix: '%' }) +
+            '</div>' +
+          '</div>' +
+          '<div class="page-head" style="margin-top:6px"><div><h1 style="font-size:18px">Katalog Latihan & Simulasi Intensif TKA</h1><p>Latihan reguler gratis untuk semua murid. Simulasi Intensif dibuka dengan Kode Khusus.</p></div>' +
+            '<div class="tabs" style="margin-bottom:0">' +
+              '<button type="button" class="tab-btn ' + (tipe === '' ? 'aktif' : '') + '" data-tipe="">Semua</button>' +
+              '<button type="button" class="tab-btn ' + (tipe === 'Gratis' ? 'aktif' : '') + '" data-tipe="Gratis">Gratis</button>' +
+              '<button type="button" class="tab-btn ' + (tipe === 'Premium' ? 'aktif' : '') + '" data-tipe="Premium">Premium Intensif</button>' +
+            '</div>' +
+          '</div>' +
+          (pakets.items.length
+            ? '<div class="grid-cards" id="gridPaketDash">' + pakets.items.map(renderPaketCard).join('') + '</div>' + SI.renderPagination(pakets.meta, 'dashPk')
+            : '<div class="empty-state"><div class="empty-ico">' + Ikon('layers', 24) + '</div><h3>Belum Ada Paket</h3><p>Tidak ditemukan paket pada kategori ini.</p></div>');
+
+        ctx.nanti(function () {
+          ctx.el.querySelectorAll('[data-tipe]').forEach(function (b) {
+            b.addEventListener('click', function () { ctx.st.tipe = b.getAttribute('data-tipe'); ctx.st.page = 1; SI.Router.muatUlang(); });
+          });
+          ctx.el.querySelectorAll('[data-pg]').forEach(function (b) {
+            b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); });
+          });
+          var grid = document.getElementById('gridPaketDash');
+          if (grid) ikatAksiPaket(grid, pakets.items);
+        });
+      });
+    }
+  });
+
+  // ---------- 2. MATERI BELAJAR ----------
+  SI.Router.daftar('murid-materi', {
+    judul: 'Materi Belajar TKA',
+    role: 'murid',
+    muat: function () { return [['materi.list', { page: 1, perPage: 6 }]]; },
+    render: function (ctx) {
+      var page = ctx.st.page || 1, q = ctx.st.q || '', mapel = ctx.st.mapel || '';
+      return SI.Q('materi.list', { page: page, perPage: 6, q: q, mapel: mapel }).then(function (res) {
+        if (ctx.basi()) return;
+        ctx.el.innerHTML =
+          '<div class="page-head"><div><h1>Materi Belajar & Modul Ringkas</h1><p>Pelajari konsep inti sebelum mengerjakan simulasi ujian TKA.</p></div></div>' +
+          '<div class="toolbar"><div class="toolbar-group">' +
+            '<input class="input input-search" id="cariMateri" value="' + esc(q) + '" placeholder="Cari judul atau ringkasan materi...">' +
+            '<select class="select select-inline" id="fltMapel">' +
+              '<option value="">Semua Mata Pelajaran</option>' +
+              '<option value="Penalaran Numerasi"' + (mapel === 'Penalaran Numerasi' ? ' selected' : '') + '>Penalaran Numerasi</option>' +
+              '<option value="Literasi Membaca"' + (mapel === 'Literasi Membaca' ? ' selected' : '') + '>Literasi Membaca</option>' +
+              '<option value="Literasi Sains"' + (mapel === 'Literasi Sains' ? ' selected' : '') + '>Literasi Sains</option>' +
+            '</select>' +
+          '</div></div>' +
+          (res.items.length
+            ? '<div class="grid-cards">' + res.items.map(function (m) {
+                return '<article class="card card-interactive">' +
+                  '<div class="card-head"><span class="badge badge-info">' + esc(m.mata_pelajaran) + '</span><span class="badge badge-free">Gratis</span></div>' +
+                  '<h3 class="card-title" style="margin-bottom:8px" title="' + esc(m.judul_materi) + '">' + esc(m.judul_materi) + '</h3>' +
+                  '<p class="card-desc">' + esc(m.ringkasan) + '</p>' +
+                  '<div class="card-foot">' +
+                    '<span class="meta-chip">' + Ikon('file-text', 13) + '<span>' + (m.pdf_url ? 'Modul PDF' : 'Ringkasan Teks') + '</span></span>' +
+                    '<button type="button" class="btn btn-primary btn-sm" data-baca-materi="' + esc(m.id) + '">Pelajari</button>' +
+                  '</div>' +
+                '</article>';
+              }).join('') + '</div>' + SI.renderPagination(res.meta, 'mat')
+            : '<div class="empty-state"><div class="empty-ico">' + Ikon('book-open', 24) + '</div><h3>Materi Tidak Ditemukan</h3><p>Ubah kata kunci pencarian Anda.</p></div>');
+
+        ctx.nanti(function () {
+          document.getElementById('cariMateri').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltMapel').addEventListener('change', function (e) { ctx.st.mapel = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ctx.el.querySelectorAll('[data-baca-materi]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var m = res.items.find(function (x) { return x.id === b.getAttribute('data-baca-materi'); });
+              if (!m) return;
+              SI.Modal.buka({
+                judul: m.judul_materi,
+                html:
+                  '<span class="badge badge-info" style="margin-bottom:12px">' + esc(m.mata_pelajaran) + '</span>' +
+                  '<p style="color:var(--muted);margin-top:0">' + esc(m.ringkasan) + '</p>' +
+                  '<div class="card" style="background:var(--bg);white-space:pre-line;line-height:1.75">' + esc(m.konten_teks || 'Silakan unduh modul PDF di bawah.') + '</div>' +
+                  (m.pdf_url ? '<div style="margin-top:14px"><a class="btn btn-secondary btn-sm" href="' + esc(m.pdf_url) + '" target="_blank" rel="noopener">' + Ikon('download', 15) + '<span>Buka Modul PDF di Drive</span></a></div>' : ''),
+                footer: '<a href="#/murid-paket" class="btn btn-primary" onclick="SI.Modal.tutup()">Lanjut ke Latihan Soal</a>'
+              });
+            });
+          });
+        });
+      });
+    }
+  });
+
+  // ---------- 3. LATIHAN & SIMULASI TKA ----------
+  SI.Router.daftar('murid-paket', {
+    judul: 'Latihan & Simulasi TKA',
+    role: 'murid',
+    muat: function () { return [['paket.list', { page: 1, perPage: 6 }]]; },
+    render: function (ctx) {
+      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '';
+      return SI.Q('paket.list', { page: page, perPage: 6, q: q, tipe: tipe }).then(function (res) {
+        if (ctx.basi()) return;
+        ctx.el.innerHTML =
+          '<div class="page-head"><div><h1>Ruang Latihan & Simulasi Intensif TKA</h1><p>Pilih paket latihan gratis atau buka gembok Simulasi Intensif TKA dengan Kode Khusus.</p></div></div>' +
+          '<div class="toolbar"><div class="toolbar-group">' +
+            '<input class="input input-search" id="cariPaket" value="' + esc(q) + '" placeholder="Cari nama paket atau mapel...">' +
+            '<select class="select select-inline" id="fltTipe">' +
+              '<option value="">Semua Akses</option>' +
+              '<option value="Gratis"' + (tipe === 'Gratis' ? ' selected' : '') + '>Gratis</option>' +
+              '<option value="Premium"' + (tipe === 'Premium' ? ' selected' : '') + '>Premium Intensif</option>' +
+            '</select>' +
+          '</div></div>' +
+          (res.items.length
+            ? '<div class="grid-cards" id="gridPaketAll">' + res.items.map(renderPaketCard).join('') + '</div>' + SI.renderPagination(res.meta, 'pk')
+            : '<div class="empty-state"><div class="empty-ico">' + Ikon('clipboard-check', 24) + '</div><h3>Paket Tidak Ditemukan</h3><p>Coba hapus filter pencarian.</p></div>');
+
+        ctx.nanti(function () {
+          document.getElementById('cariPaket').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltTipe').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          var g = document.getElementById('gridPaketAll');
+          if (g) ikatAksiPaket(g, res.items);
+        });
+      });
+    }
+  });
+
+  // ---------- 4. NOTIFIKASI & KODE AKSES SAYA ----------
+  SI.Router.daftar('murid-kode', {
+    judul: 'Notifikasi & Kode Akses Saya',
+    role: 'murid',
+    muat: function () { return [['bayar.listMurid', { page: 1, perPage: 8 }]]; },
+    render: function (ctx) {
+      var page = ctx.st.page || 1;
+      return SI.Q('bayar.listMurid', { page: page, perPage: 8 }).then(function (res) {
+        if (ctx.basi()) return;
+        var trx = res.transaksi || [], notifs = res.notifikasi || { items: [], meta: {} };
+        ctx.el.innerHTML =
+          '<div class="page-head"><div><h1>Notifikasi & Kode Khusus Pembuka Gembok</h1><p>Kode Khusus yang diterbitkan Admin muncul otomatis di sini agar Anda mudah membuka paket Premium.</p></div>' +
+            '<div class="page-actions"><button type="button" class="btn btn-secondary btn-sm" id="btnBacaSemua">' + Ikon('check', 15) + '<span>Tandai Semua Dibaca</span></button></div>' +
+          '</div>' +
+          '<div class="card" style="margin-bottom:18px;background:var(--primary-soft);border-color:#BFDBFE">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+              '<div><strong>Punya Kode Khusus dari Admin?</strong><div style="font-size:13px;color:var(--muted)">Masukkan kode langsung di sini untuk membuka gembok Simulasi Intensif TKA Anda.</div></div>' +
+              '<form id="formKlaimCepat" style="display:flex;gap:8px;flex-wrap:wrap">' +
+                '<input class="input mono" id="inKodeDirect" style="width:210px" placeholder="TKA-XXXX-XXXX" required>' +
+                '<button type="submit" class="btn btn-primary">' + Ikon('unlock', 15) + '<span>Buka Gembok</span></button>' +
+              '</form>' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid-2">' +
+            '<div>' +
+              '<h2 style="font-size:16px;margin:0 0 12px">Notifikasi & Kode Akses Masuk</h2>' +
+              (notifs.items.length ? notifs.items.map(function (n) {
+                var adaKode = !!n.kode_khusus_terkait;
+                return '<div class="card" style="margin-bottom:12px;border-left:4px solid ' + (adaKode ? 'var(--success)' : 'var(--primary)') + '">' +
+                  '<div class="card-head"><h3 class="card-title">' + esc(n.judul) + '</h3><span class="badge ' + (n.sudah_dibaca === 'true' ? 'badge-neutral' : 'badge-warn') + '">' + (n.sudah_dibaca === 'true' ? 'Dibaca' : 'Baru') + '</span></div>' +
+                  '<p style="margin:0 0 12px;font-size:13.5px;color:var(--muted)">' + esc(n.pesan) + '</p>' +
+                  (adaKode ? (
+                    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+                      '<span class="code-pill">' + esc(n.kode_khusus_terkait) + '</span>' +
+                      '<button type="button" class="btn btn-secondary btn-sm" data-salin-kode="' + esc(n.kode_khusus_terkait) + '">' + Ikon('copy', 14) + '<span>Salin</span></button>' +
+                      '<button type="button" class="btn btn-success btn-sm" data-pakai-kode="' + esc(n.kode_khusus_terkait) + '" data-paket="' + esc(n.paket_id_terkait) + '">' + Ikon('unlock', 14) + '<span>Pakai & Buka Sekarang</span></button>' +
+                    '</div>'
+                  ) : '<span class="field-hint">' + SI.formatTgl(n.created_at) + '</span>') +
+                '</div>';
+              }).join('') + SI.renderPagination(notifs.meta, 'ntf')
+                : '<div class="empty-state"><div class="empty-ico">' + Ikon('bell', 24) + '</div><h3>Belum Ada Notifikasi</h3><p>Notifikasi Kode Khusus dari Admin akan tampil di sini.</p></div>') +
+            '</div>' +
+            '<div>' +
+              '<h2 style="font-size:16px;margin:0 0 12px">Status Pengajuan Paket Premium</h2>' +
+              (trx.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Paket</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
+                trx.map(function (t) {
+                  var stCls = t.status_bayar === 'Terbuka' ? 'badge-ok' : (t.status_bayar === 'Kode_Diterbitkan' ? 'badge-info' : (t.status_bayar === 'Ditolak' ? 'badge-danger' : 'badge-warn'));
+                  return '<tr><td class="td-trunc">' + esc(t.nama_paket) + '</td><td class="mono">' + SI.formatRupiah(t.nominal_tagihan) + '</td><td><span class="badge ' + stCls + '">' + esc(t.status_bayar.replace(/_/g, ' ')) + '</span></td>' +
+                    '<td>' + (t.status_bayar === 'Terbuka'
+                      ? '<a href="#/ujian/' + esc(t.paket_id) + '" class="btn btn-primary btn-sm">Mulai</a>'
+                      : '<button type="button" class="btn btn-secondary btn-sm" data-buka-trx="' + esc(t.paket_id) + '">Detail</button>') + '</td></tr>';
+                }).join('') + '</tbody></table></div>'
+                : '<div class="empty-state"><div class="empty-ico">' + Ikon('credit-card', 24) + '</div><h3>Belum Ada Transaksi Premium</h3><p>Pilih paket Simulasi Intensif di menu Latihan & Simulasi.</p></div>') +
+            '</div>' +
+          '</div>';
+
+        ctx.nanti(function () {
+          document.getElementById('btnBacaSemua').addEventListener('click', function () {
+            SI.T('notif.bacaSemua', {}, { sesudah: [['auth.boot', {}]] }).then(function () {
+              SI.Toast.ok('Semua notifikasi ditandai dibaca.');
+              window.Shell.terpasang = false;
+              SI.Router.muatUlang();
+            });
+          });
+          document.getElementById('formKlaimCepat').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var kd = document.getElementById('inKodeDirect').value.trim();
+            SI.T('bayar.klaimKode', { kode_khusus: kd }, { sesudah: [['auth.boot', {}]] }).then(function () {
+              SI.Toast.ok('Gembok paket Premium berhasil dibuka!');
+              window.Shell.terpasang = false;
+              SI.Router.muatUlang();
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          });
+          ctx.el.querySelectorAll('[data-salin-kode]').forEach(function (b) {
+            b.addEventListener('click', function () { SI.salinTeks(b.getAttribute('data-salin-kode'), 'Kode Khusus'); });
+          });
+          ctx.el.querySelectorAll('[data-pakai-kode]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              SI.T('bayar.klaimKode', { kode_khusus: b.getAttribute('data-pakai-kode'), paket_id: b.getAttribute('data-paket') }, { sesudah: [['auth.boot', {}]] }).then(function () {
+                SI.Toast.ok('Gembok paket Premium berhasil dibuka! Siap mengikuti Simulasi TKA.');
+                window.Shell.terpasang = false;
+                SI.Router.muatUlang();
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+          });
+          ctx.el.querySelectorAll('[data-buka-trx]').forEach(function (b) {
+            b.addEventListener('click', function () { bukaModalPremium(b.getAttribute('data-buka-trx')); });
+          });
+          ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+        });
+      });
+    }
+  });
+
+  // ---------- 5. RUANG UJIAN MODE TKA ASLI + JEDA TRANSISI ~60 MENIT ----------
+  var _examTimer = null;
+  function hentikanTimerUjian() { if (_examTimer) { clearInterval(_examTimer); _examTimer = null; } }
+
+  function formatJam(detik) {
+    var s = Math.max(0, Math.floor(detik));
+    var j = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), d = s % 60;
+    return [j, m, d].map(function (x) { return (x < 10 ? '0' : '') + x; }).join(':');
+  }
+
+  SI.Router.daftar('ujian', {
+    judul: 'Simulasi Ujian TKA',
+    tanpaShell: true,
+    render: function (ctx) {
+      window.Shell.terpasang = false;
+      hentikanTimerUjian();
+      var paketId = ctx.param;
+      if (!paketId) { location.hash = '#/murid-paket'; return; }
+
+      return SI.T('ujian.mulai', { paket_id: paketId }).then(function (data) {
+        if (ctx.basi()) return;
+        var sesi = data.sesi, paket = data.paket, soalAll = data.soal || [];
+        var jawaban = Object.assign({}, data.jawaban || {});
+        var ragu = Object.assign({}, data.ragu || {});
+
+        // Kelompokkan soal berdasarkan section
+        var sectionNames = [];
+        soalAll.forEach(function (s) {
+          var sn = s.section_nama || 'Bagian 1';
+          if (sectionNames.indexOf(sn) === -1) sectionNames.push(sn);
+        });
+        var secIdx = Math.min(sectionNames.length - 1, Math.max(0, Number(sesi.section_aktif) || 0));
+        var qIdx = 0;
+
+        var autoSave = SI.debounce(function () {
+          SI.T('ujian.simpanProgres', { riwayat_id: sesi.id, jawaban: jawaban, ragu: ragu }, { diam: true }).catch(function () {});
+        }, 1200);
+
+        function gambarLayarJeda(akhirIso, totalMenit) {
+          hentikanTimerUjian();
+          var targetMs = new Date(akhirIso).getTime();
+          var totalMs = Math.max(1, (totalMenit || 60) * 60000);
+          var nextNama = sectionNames[secIdx] || ('Bagian ' + (secIdx + 1));
+
+          ctx.el.innerHTML =
+            '<div class="break-screen">' +
+              '<div class="break-card">' +
+                '<div class="kpi-ico amber" style="width:56px;height:56px;margin:0 auto 14px;border-radius:16px">' + Ikon('hourglass', 28) + '</div>' +
+                '<span class="badge badge-warn" style="margin-bottom:10px">MODE UJIAN TKA ASLI • NAVIGASI TERKUNCI</span>' +
+                '<h1 style="margin:0 0 8px;font-size:22px">Jeda Waktu Transisi Antar-Bagian</h1>' +
+                '<p style="margin:0;color:var(--muted);font-size:14px">Sesuai prosedur ujian TKA asli, terdapat jeda waktu <strong>' + (totalMenit || 60) + ' menit</strong> sebelum memasuki soal/section berikutnya. Progres Anda sudah tersimpan aman di server.</p>' +
+                '<div class="break-clock" id="jedaClock">00:59:59</div>' +
+                '<div class="prog-bar"><i id="jedaProg" style="width:0%"></i></div>' +
+                '<div class="card" style="background:var(--bg);margin-bottom:16px;padding:12px 14px;font-size:13.5px">' +
+                  '<strong>Berikutnya:</strong> ' + esc(nextNama) +
+                '</div>' +
+                '<button type="button" class="btn btn-primary btn-block" id="btnLanjutJeda" disabled>' + Ikon('lock', 16) + '<span>Menunggu Waktu Jeda Selesai...</span></button>' +
+                '<div style="display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+                  '<a href="#/murid-dashboard" class="btn btn-ghost btn-sm">Kembali ke Beranda (Timer Tetap Berjalan)</a>' +
+                  (SI.isDemoMode() || (SI.Sesi.me && SI.Sesi.me.role === 'admin')
+                    ? '<button type="button" class="btn btn-secondary btn-sm" id="btnSkipJedaDemo">Simulasi Selesai Jeda (Demo/Admin)</button>' : '') +
+                '</div>' +
+              '</div>' +
+            '</div>';
+
+          function tick() {
+            var sisa = Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+            var elClock = document.getElementById('jedaClock');
+            var elProg = document.getElementById('jedaProg');
+            var btn = document.getElementById('btnLanjutJeda');
+            if (!elClock) { hentikanTimerUjian(); return; }
+            elClock.textContent = formatJam(sisa);
+            var persen = Math.min(100, Math.max(0, Math.round(((totalMs - sisa * 1000) / totalMs) * 100)));
+            elProg.style.width = persen + '%';
+            if (sisa <= 0) {
+              hentikanTimerUjian();
+              btn.disabled = false;
+              btn.innerHTML = Ikon('unlock', 16) + '<span>Lanjut ke ' + esc(nextNama) + '</span>';
+            }
+          }
+          tick();
+          _examTimer = setInterval(tick, 1000);
+
+          var lanjut = function () {
+            SI.T('ujian.lanjutSetelahJeda', { riwayat_id: sesi.id }).then(function () {
+              sesi.status_pengerjaan = 'Sedang_Berjalan';
+              qIdx = 0;
+              gambarUjian();
+            }).catch(function (ex) { SI.Toast.warn(ex.message); });
+          };
+          document.getElementById('btnLanjutJeda').addEventListener('click', lanjut);
+          var skipBtn = document.getElementById('btnSkipJedaDemo');
+          if (skipBtn) skipBtn.addEventListener('click', lanjut);
+        }
+
+        function gambarUjian() {
+          hentikanTimerUjian();
+          var secNama = sectionNames[secIdx] || 'Bagian 1';
+          var soalSec = soalAll.filter(function (s) { return (s.section_nama || 'Bagian 1') === secNama; });
+          if (qIdx >= soalSec.length) qIdx = 0;
+          var q = soalSec[qIdx];
+          var isLastSec = secIdx >= sectionNames.length - 1;
+          var isLastQ = qIdx >= soalSec.length - 1;
+
+          var opsiList = ['A', 'B', 'C', 'D', 'E'].filter(function (k) { return !!q['opsi_' + k.toLowerCase()]; });
+          var terjawabSec = soalSec.filter(function (s) { return !!jawaban[s.id]; }).length;
+          var durasiDetik = Math.max(60, (Number(paket.durasi_total_menit) || 60) * 60);
+          var sisaDetik = Math.max(60, durasiDetik - Math.floor((Date.now() - new Date(sesi.waktu_mulai).getTime()) / 1000));
+
+          ctx.el.innerHTML =
+            '<div class="exam-shell">' +
+              '<header class="exam-header">' +
+                '<div style="min-width:0">' +
+                  '<div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(paket.nama_paket) + '</div>' +
+                  '<span class="badge badge-info">' + esc(secNama) + ' (' + (secIdx + 1) + '/' + sectionNames.length + ')</span>' +
+                '</div>' +
+                '<div class="exam-timer" id="examTimer">' + Ikon('clock', 16) + '<span id="examClockTxt">' + formatJam(sisaDetik) + '</span></div>' +
+                '<div style="display:flex;gap:8px;align-items:center">' +
+                  '<button type="button" class="btn btn-secondary btn-sm exam-drawer-btn" id="btnToggleNav">' + Ikon('grid', 15) + '<span>Nomor</span></button>' +
+                  '<button type="button" class="btn btn-danger btn-sm" id="btnSelesaiUjian">Selesai</button>' +
+                '</div>' +
+              '</header>' +
+              '<div class="exam-body">' +
+                '<section class="exam-q-card">' +
+                  '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+                    '<strong style="font-size:15px">Soal Nomor ' + (qIdx + 1) + ' dari ' + soalSec.length + '</strong>' +
+                    '<button type="button" class="btn btn-sm ' + (ragu[q.id] ? 'btn-accent' : 'btn-secondary') + '" id="btnRagu">' + Ikon('flag', 14) + '<span>' + (ragu[q.id] ? 'Ditandai Ragu-ragu' : 'Tandai Ragu-ragu') + '</span></button>' +
+                  '</div>' +
+                  '<div class="exam-q-text">' + esc(q.pertanyaan_teks) + '</div>' +
+                  (q.gambar_url ? '<div style="margin-bottom:16px"><img src="' + esc(q.gambar_url) + '" alt="Ilustrasi soal" style="max-height:280px;border-radius:10px;border:1px solid var(--border);cursor:zoom-in" id="imgSoalZoom"></div>' : '') +
+                  '<div id="opsiList">' +
+                    opsiList.map(function (k) {
+                      var aktif = jawaban[q.id] === k;
+                      return '<button type="button" class="exam-opt ' + (aktif ? 'terpilih' : '') + '" data-opsi="' + k + '" style="width:100%;text-align:left">' +
+                        '<span class="exam-opt-key">' + k + '</span>' +
+                        '<span style="font-size:15px;line-height:1.5">' + esc(q['opsi_' + k.toLowerCase()]) + '</span>' +
+                      '</button>';
+                    }).join('') +
+                  '</div>' +
+                  '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);flex-wrap:wrap">' +
+                    '<button type="button" class="btn btn-secondary" id="btnPrevQ"' + (qIdx === 0 ? ' disabled' : '') + '>' + Ikon('arrow-left', 16) + '<span>Sebelumnya</span></button>' +
+                    (isLastQ
+                      ? (isLastSec
+                        ? '<button type="button" class="btn btn-success" id="btnFinishSec">' + Ikon('check', 16) + '<span>Kumpulkan Jawaban</span></button>'
+                        : '<button type="button" class="btn btn-primary" id="btnNextSec"><span>Lanjut Bagian Berikutnya (Jeda ' + (paket.jeda_transisi_menit || 60) + 'm)</span>' + Ikon('arrow-right', 16) + '</button>')
+                      : '<button type="button" class="btn btn-primary" id="btnNextQ"><span>Soal Berikutnya</span>' + Ikon('arrow-right', 16) + '</button>') +
+                  '</div>' +
+                '</section>' +
+                '<aside class="exam-nav-panel" id="examNavPanel">' +
+                  '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><strong>Navigasi Nomor Soal</strong><span class="badge badge-ok">' + terjawabSec + '/' + soalSec.length + '</span></div>' +
+                  '<div style="font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap"><span>Biru = Dijawab</span><span>Kuning = Ragu</span><span>Putih = Kosong</span></div>' +
+                  '<div class="q-grid">' +
+                    soalSec.map(function (s, idx) {
+                      var cls = (idx === qIdx ? 'aktif ' : '') + (ragu[s.id] ? 'ragu' : (jawaban[s.id] ? 'dijawab' : ''));
+                      return '<button type="button" class="q-num ' + cls + '" data-qidx="' + idx + '">' + (idx + 1) + '</button>';
+                    }).join('') +
+                  '</div>' +
+                  '<div style="font-size:12px;color:var(--success);display:flex;align-items:center;gap:6px">' + Ikon('check', 14) + '<span>Jawaban tersimpan otomatis</span></div>' +
+                '</aside>' +
+              '</div>' +
+            '</div>';
+
+          _examTimer = setInterval(function () {
+            sisaDetik--;
+            var elT = document.getElementById('examClockTxt');
+            if (!elT) { hentikanTimerUjian(); return; }
+            elT.textContent = formatJam(sisaDetik);
+            if (sisaDetik <= 300) document.getElementById('examTimer').classList.add('kritis');
+            if (sisaDetik <= 0) { hentikanTimerUjian(); kumpulkan(); }
+          }, 1000);
+
+          function kumpulkan() {
+            hentikanTimerUjian();
+            SI.T('ujian.selesai', { riwayat_id: sesi.id, jawaban: jawaban, ragu: ragu }).then(function () {
+              SI.Toast.ok('Ujian selesai! Menampilkan skor dan pembahasan.');
+              location.hash = '#/murid-riwayat/' + sesi.id;
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          }
+
+          document.getElementById('opsiList').addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-opsi]');
+            if (!btn) return;
+            jawaban[q.id] = btn.getAttribute('data-opsi');
+            autoSave();
+            gambarUjian();
+          });
+          document.getElementById('btnRagu').addEventListener('click', function () {
+            ragu[q.id] = !ragu[q.id];
+            autoSave();
+            gambarUjian();
+          });
+          document.getElementById('btnPrevQ').addEventListener('click', function () { if (qIdx > 0) { qIdx--; gambarUjian(); } });
+          var btnNext = document.getElementById('btnNextQ');
+          if (btnNext) btnNext.addEventListener('click', function () {
+            if (paket.cakupan_jeda === 'antar_soal' || paket.cakupan_jeda === 'keduanya') {
+              qIdx++;
+              SI.T('ujian.masukJeda', { riwayat_id: sesi.id, next_section: secIdx, next_soal_idx: qIdx, jawaban: jawaban, ragu: ragu }).then(function (r) {
+                gambarLayarJeda(r.waktu_jeda_berakhir, r.jeda_menit);
+              });
+            } else {
+              qIdx++; gambarUjian();
+            }
+          });
+          var btnNextSec = document.getElementById('btnNextSec');
+          if (btnNextSec) btnNextSec.addEventListener('click', function () {
+            secIdx++;
+            SI.T('ujian.masukJeda', { riwayat_id: sesi.id, next_section: secIdx, jawaban: jawaban, ragu: ragu }).then(function (r) {
+              if (r.jeda_menit > 0) gambarLayarJeda(r.waktu_jeda_berakhir, r.jeda_menit);
+              else { qIdx = 0; gambarUjian(); }
+            });
+          });
+          var btnFin = document.getElementById('btnFinishSec');
+          if (btnFin) btnFin.addEventListener('click', kumpulkan);
+          document.getElementById('btnSelesaiUjian').addEventListener('click', function () {
+            SI.Modal.buka({
+              judul: 'Selesaikan & Kumpulkan Ujian?',
+              html: '<p style="margin:0">Pastikan seluruh jawaban Anda sudah diperiksa. Skor dan pembahasan akan langsung tampil setelah dikumpulkan.</p>',
+              footer: '<button type="button" class="btn btn-secondary" onclick="SI.Modal.tutup()">Batal</button><button type="button" class="btn btn-primary" id="btnKonfKumpul">Ya, Kumpulkan Sekarang</button>',
+              onReady: function () { document.getElementById('btnKonfKumpul').addEventListener('click', function () { SI.Modal.tutup(); kumpulkan(); }); }
+            });
+          });
+          document.getElementById('btnToggleNav').addEventListener('click', function () {
+            document.getElementById('examNavPanel').classList.toggle('buka');
+          });
+          document.querySelectorAll('[data-qidx]').forEach(function (b) {
+            b.addEventListener('click', function () { qIdx = Number(b.getAttribute('data-qidx')); gambarUjian(); });
+          });
+        }
+
+        ctx.nanti(function () {
+          if (sesi.status_pengerjaan === 'Dalam_Jeda' && sesi.waktu_jeda_berakhir) {
+            gambarLayarJeda(sesi.waktu_jeda_berakhir, paket.jeda_transisi_menit || 60);
+          } else {
+            gambarUjian();
+          }
+        });
+      });
+    }
+  });
+
+  // ---------- 6. RIWAYAT NILAI & PEMBAHASAN ----------
+  SI.Router.daftar('murid-riwayat', {
+    judul: 'Riwayat & Pembahasan Nilai',
+    role: 'murid',
+    kerangka: 'tabel',
+    muat: function () { return [['ujian.riwayat', { page: 1, perPage: 10 }]]; },
+    render: function (ctx) {
+      if (ctx.param) {
+        var pgDet = ctx.st.pgDet || 1;
+        return SI.Q('ujian.detail', { riwayat_id: ctx.param, page: pgDet, perPage: 10 }).then(function (d) {
+          if (ctx.basi()) return;
+          var r = d.riwayat, pk = d.paket, pemb = d.pembahasan;
+          ctx.el.innerHTML =
+            '<div class="page-head"><div><h1>Hasil & Pembahasan — ' + esc(pk.nama_paket) + '</h1><p>Tanggal selesai: ' + SI.formatTgl(r.waktu_selesai) + '</p></div>' +
+              '<div class="page-actions">' +
+                '<a href="#/murid-riwayat" class="btn btn-secondary btn-sm">' + Ikon('arrow-left', 15) + '<span>Kembali</span></a>' +
+                '<button type="button" class="btn btn-primary btn-sm" onclick="window.print()">' + Ikon('printer', 15) + '<span>Cetak / Unduh PDF</span></button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid-kpi">' +
+              '<div class="kpi-card"><div class="kpi-ico">' + Ikon('award', 20) + '</div><div class="kpi-body"><div class="kpi-label">Skor Akhir</div><div class="kpi-val">' + r.skor_akhir + '</div></div></div>' +
+              '<div class="kpi-card"><div class="kpi-ico teal">' + Ikon('check', 20) + '</div><div class="kpi-body"><div class="kpi-label">Jawaban Benar</div><div class="kpi-val">' + r.jumlah_benar + '</div></div></div>' +
+              '<div class="kpi-card"><div class="kpi-ico amber">' + Ikon('x', 20) + '</div><div class="kpi-body"><div class="kpi-label">Salah / Kosong</div><div class="kpi-val">' + r.jumlah_salah + ' / ' + r.jumlah_kosong + '</div></div></div>' +
+              '<div class="kpi-card"><div class="kpi-ico slate">' + Ikon('layers', 20) + '</div><div class="kpi-body"><div class="kpi-label">Total Bagian</div><div class="kpi-val">' + (d.analisis || []).length + '</div></div></div>' +
+            '</div>' +
+            (d.analisis && d.analisis.length ? '<div class="card" style="margin-bottom:18px"><h3 class="card-title" style="margin-bottom:12px">Analisis Penguasaan Per Bagian</h3>' + SI.Charts.bar(d.analisis.map(function (a) { return { label: a.section, val: a.persen }; }), { maxY: 100, suffix: '%' }) + '</div>' : '') +
+            pemb.items.map(function (s, idx) {
+              return '<div class="card" style="margin-bottom:12px">' +
+                '<div class="card-head"><h3 class="card-title">Soal #' + s.nomor_urut + ' — ' + esc(s.section_nama) + '</h3>' +
+                  '<span class="badge ' + (s.benar ? 'badge-ok' : 'badge-danger') + '">' + (s.benar ? 'Benar' : 'Perlu Evaluasi') + '</span></div>' +
+                '<p style="margin:0 0 10px;font-size:15px">' + esc(s.pertanyaan_teks) + '</p>' +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+                  '<span class="badge badge-neutral">Jawaban Anda: ' + esc(s.jawaban_murid || 'Kosong') + '</span>' +
+                  '<span class="badge badge-ok">Kunci Jawaban: ' + esc(s.kunci_jawaban) + '</span>' +
+                '</div>' +
+                '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13.5px"><strong>Pembahasan:</strong> ' + esc(s.pembahasan) + '</div>' +
+              '</div>';
+            }).join('') +
+            SI.renderPagination(pemb.meta, 'pemb');
+
+          ctx.nanti(function () {
+            ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.pgDet = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          });
+        });
+      }
+
+      var page = ctx.st.page || 1;
+      return SI.Q('ujian.riwayat', { page: page, perPage: 10 }).then(function (res) {
+        if (ctx.basi()) return;
+        ctx.el.innerHTML =
+          '<div class="page-head"><div><h1>Riwayat Nilai & Pembahasan</h1><p>Pantau seluruh hasil latihan dan simulasi TKA Anda.</p></div>' +
+            '<div class="page-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">' + Ikon('printer', 15) + '<span>Cetak PDF</span></button></div>' +
+          '</div>' +
+          (res.items.length
+            ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tanggal</th><th>Paket Ujian</th><th>Status</th><th>Benar / Salah</th><th>Skor</th><th>Aksi</th></tr></thead><tbody>' +
+                res.items.map(function (r) {
+                  return '<tr><td>' + SI.formatTgl(r.waktu_mulai) + '</td><td class="td-trunc">' + esc(r.nama_paket) + '</td>' +
+                    '<td><span class="badge ' + (r.status_pengerjaan === 'Selesai' ? 'badge-ok' : 'badge-warn') + '">' + esc(r.status_pengerjaan.replace(/_/g, ' ')) + '</span></td>' +
+                    '<td class="mono">' + (r.jumlah_benar || 0) + ' / ' + (r.jumlah_salah || 0) + '</td>' +
+                    '<td class="mono" style="font-weight:700;color:var(--primary)">' + (r.skor_akhir || 0) + '</td>' +
+                    '<td>' + (r.status_pengerjaan === 'Selesai'
+                      ? '<a href="#/murid-riwayat/' + esc(r.id) + '" class="btn btn-primary btn-sm">Pembahasan</a>'
+                      : '<a href="#/ujian/' + esc(r.paket_id) + '" class="btn btn-accent btn-sm">Lanjutkan</a>') + '</td></tr>';
+                }).join('') + '</tbody></table></div>' + SI.renderPagination(res.meta, 'riw')
+            : '<div class="empty-state"><div class="empty-ico">' + Ikon('trending-up', 24) + '</div><h3>Belum Ada Riwayat Ujian</h3><p>Mulai latihan gratis pertama Anda untuk melihat skor dan analisis di sini.</p><a href="#/murid-paket" class="btn btn-primary">Lihat Paket Latihan</a></div>');
+
+        ctx.nanti(function () {
+          ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+        });
+      });
+    }
+  });
+})();
