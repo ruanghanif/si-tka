@@ -19,6 +19,18 @@ window.SITKA_MOCK = (function () {
         NOTIF_WA_AKTIF: 'YA',
         NOTIF_EMAIL_AKTIF: 'YA'
       },
+      metode_bayar: {
+        qris_url: '',
+        qris_nama: 'QRIS Resmi SI-TKA',
+        ewallet: [
+          { nama: 'DANA', nomor: '081234567890', atas_nama: 'Admin SI-TKA' },
+          { nama: 'GoPay', nomor: '081234567890', atas_nama: 'Admin SI-TKA' }
+        ],
+        bank: [
+          { nama: 'Bank BSI', nomor: '7123456789', atas_nama: 'Koordinator SI-TKA' }
+        ],
+        catatan: 'Transfer tepat sesuai nominal unik atau pindai QRIS Statis lalu unggah bukti bayar.'
+      },
       rahasia: {
         FONNTE_TOKEN: '',
         GOOGLE_CLIENT_ID: '',
@@ -68,8 +80,9 @@ window.SITKA_MOCK = (function () {
       ],
       soal: [
         { id: 'SOL-001', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 1 — Penalaran Numerasi', nomor_urut: 1, pertanyaan_teks: 'Sebuah perpustakaan menata 180 buku Matematika dan 120 buku IPA ke dalam beberapa rak dengan jumlah tiap jenis buku sama banyak di setiap rak. Berapa jumlah rak terbanyak yang dapat digunakan?', gambar_url: '', opsi_a: '30 rak', opsi_b: '45 rak', opsi_c: '60 rak', opsi_d: '90 rak', opsi_e: '', kunci_jawaban: 'C', pembahasan: 'FPB dari 180 dan 120 adalah 60. Jadi maksimal 60 rak (masing-masing 3 buku Matematika dan 2 buku IPA).', tingkat_kesulitan: 'Mudah', sumber_impor: 'Manual' },
-        { id: 'SOL-002', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 1 — Penalaran Numerasi', nomor_urut: 2, pertanyaan_teks: 'Hasil dari $\\frac{3}{4} + \\frac{2}{5} \\times \\sqrt{25} - 2^2$ adalah...', gambar_url: '', opsi_a: '$\\frac{-5}{4}$', opsi_b: '$\\frac{-1}{4}$', opsi_c: '$\\frac{3}{4}$', opsi_d: '$\\frac{11}{4}$', opsi_e: '', kunci_jawaban: 'B', pembahasan: '$\\frac{2}{5} \\times 5 = 2$, maka $\\frac{3}{4} + 2 - 4 = \\frac{3}{4} - 2 = -\\frac{5}{4}$. Namun cek urutan: $\\frac{3}{4} + 2 - 4 = -1\\frac{1}{4}$.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Manual' },
-        { id: 'SOL-003', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 2 — Literasi Informasi', nomor_urut: 3, pertanyaan_teks: 'Berdasarkan laporan literasi digital sekolah, 72% siswa membaca ringkasan materi melalui ponsel sebelum tidur selama 20 menit. Kesimpulan yang paling tepat dan sesuai data adalah...', gambar_url: '', opsi_a: 'Seluruh siswa tidak lagi menyukai buku cetak.', opsi_b: 'Mayoritas siswa memanfaatkan perangkat seluler untuk meninjau materi secara singkat.', opsi_c: 'Membaca lewat ponsel pasti menaikkan nilai 72%.', opsi_d: 'Hanya 20% siswa yang belajar malam hari.', opsi_e: '', kunci_jawaban: 'B', pembahasan: 'Angka 72% menunjukkan mayoritas siswa menggunakan ponsel untuk meninjau ringkasan materi secara singkat.', tingkat_kesulitan: 'Mudah', sumber_impor: 'Word_Docs' },
+        { id: 'SOL-002', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 1 — Penalaran Numerasi', nomor_urut: 2, tipe_soal: 'PG', pertanyaan_teks: 'Hasil dari $\\frac{3}{4} + \\frac{2}{5} \\times \\sqrt{25} - 2^2$ adalah...', gambar_url: '', opsi_a: '$\\frac{-5}{4}$', opsi_b: '$\\frac{-1}{4}$', opsi_c: '$\\frac{3}{4}$', opsi_d: '$\\frac{11}{4}$', opsi_e: '', kunci_jawaban: 'A', pembahasan: '$\\frac{2}{5} \\times 5 = 2$, maka $\\frac{3}{4} + 2 - 4 = -\\frac{5}{4}$.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Manual' },
+        { id: 'SOL-003', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 1 — Penalaran Numerasi', nomor_urut: 3, tipe_soal: 'PGK', pertanyaan_teks: 'Diketahui bilangan bulat $x$ memenuhi $-3 < x \\le 4$. Pernyataan berikut yang BENAR adalah... (Pilih lebih dari satu)', gambar_url: '', opsi_a: 'Bilangan $-2$ termasuk nilai $x$', opsi_b: 'Bilangan $-3$ termasuk nilai $x$', opsi_c: 'Bilangan $4$ termasuk nilai $x$', opsi_d: 'Banyaknya bilangan bulat $x$ adalah 7', opsi_e: '', kunci_jawaban: 'A,C,D', pembahasan: 'Himpunan nilai $x = \\{-2, -1, 0, 1, 2, 3, 4\\}$ berjumlah 7 bilangan. Jadi pernyataan A, C, dan D benar.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Manual' },
+        { id: 'SOL-003B', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 2 — Literasi Informasi', nomor_urut: 4, tipe_soal: 'BS', pertanyaan_teks: 'Berdasarkan sifat-sifat bangun datar segitiga dan lingkaran dengan $\\pi \\approx \\frac{22}{7}$, tentukan Benar atau Salah untuk setiap pernyataan berikut:', gambar_url: '', opsi_a: 'Jumlah besar ketiga sudut dalam segitiga selalu $180^\\circ$', opsi_b: 'Keliling lingkaran berjari-jari 7 cm adalah 22 cm', opsi_c: 'Luas segitiga dengan alas 10 cm dan tinggi 6 cm adalah 30 cm²', opsi_d: 'Segitiga sama sisi memiliki dua sudut sebesar $90^\\circ$', opsi_e: '', kunci_jawaban: 'B,S,B,S', pembahasan: 'Keliling lingkaran $2\\pi r = 2 \\times \\frac{22}{7} \\times 7 = 44$ cm (Salah), sudut segitiga sama sisi masing-masing $60^\\circ$ (Salah).', tingkat_kesulitan: 'Sedang', sumber_impor: 'Manual' },
         { id: 'SOL-004', paket_id: 'PKT-GRATIS02', section_nama: 'Bagian 1 — Fisika & Energi', nomor_urut: 1, pertanyaan_teks: 'Sebuah benda bermassa 2 kg bergerak lurus dengan kecepatan tetap 4 m/s. Besar energi kinetik benda tersebut adalah...', gambar_url: '', opsi_a: '8 Joule', opsi_b: '16 Joule', opsi_c: '24 Joule', opsi_d: '32 Joule', opsi_e: '', kunci_jawaban: 'B', pembahasan: 'Ek = 1/2 × m × v² = 1/2 × 2 × 16 = 16 Joule.', tingkat_kesulitan: 'Mudah', sumber_impor: 'Manual' },
         { id: 'SOL-005', paket_id: 'PKT-GRATIS02', section_nama: 'Bagian 2 — Biologi & Ekosistem', nomor_urut: 2, pertanyaan_teks: 'Pada rantai makanan sawah (Padi → Tikus → Ular → Elang), apabila populasi ular menurun drastis akibat perburuan, dampak langsung yang paling mungkin terjadi adalah...', gambar_url: '', opsi_a: 'Populasi padi meningkat pesat.', opsi_b: 'Populasi tikus meningkat dan produksi padi menurun.', opsi_c: 'Populasi elang meningkat drastis.', opsi_d: 'Tidak ada perubahan keseimbangan ekosistem.', opsi_e: '', kunci_jawaban: 'B', pembahasan: 'Berkurangnya predator (ular) menyebabkan populasi tikus melonjak sehingga merusak tanaman padi.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Word_Docs' },
         { id: 'SOL-006', paket_id: 'PKT-PREM01', section_nama: 'Bagian 1 — Penalaran Matematika & Logika', nomor_urut: 1, pertanyaan_teks: 'Diketahui barisan bilangan 3, 7, 15, 31, 63, .... Bilangan berikutnya pada pola tersebut adalah...', gambar_url: '', opsi_a: '95', opsi_b: '119', opsi_c: '127', opsi_d: '129', opsi_e: '', kunci_jawaban: 'C', pembahasan: 'Pola suku berikutnya 2n + 1: 2(63) + 1 = 127.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Word_Docs' },
@@ -301,7 +314,10 @@ window.SITKA_MOCK = (function () {
     if (a === 'paket.list') {
       var pq = String(p.q || '').toLowerCase();
       var pkList = db.paket.filter(function (pk) {
+        if (p.status && pk.status !== p.status) return false;
         if (p.tipe && pk.tipe_akses !== p.tipe) return false;
+        if (p.jeda === 'ada' && (Number(pk.jeda_transisi_menit) || 0) <= 0) return false;
+        if (p.jeda === 'tanpa' && (Number(pk.jeda_transisi_menit) || 0) > 0) return false;
         if (pq && (pk.nama_paket + ' ' + pk.mata_pelajaran).toLowerCase().indexOf(pq) === -1) return false;
         return true;
       }).map(function (pk) {
@@ -323,21 +339,64 @@ window.SITKA_MOCK = (function () {
       save(db);
       return { ok: true, data: pkNew };
     }
+    if (a === 'paket.hapus') {
+      var pids = Array.isArray(p.ids) ? p.ids : (p.id ? [p.id] : []);
+      var a0 = db.paket.length;
+      db.paket = db.paket.filter(function (x) { return pids.indexOf(x.id) === -1; });
+      if (p.hapus_soal !== false) db.soal = db.soal.filter(function (s) { return pids.indexOf(s.paket_id) === -1; });
+      save(db);
+      return { ok: true, data: { terhapus: a0 - db.paket.length } };
+    }
+    if (a === 'bayar.metodeGet') {
+      return { ok: true, data: db.metode_bayar || { qris_url: '', qris_nama: 'QRIS SI-TKA', ewallet: [], bank: [], catatan: '' } };
+    }
+    if (a === 'bayar.metodeSimpan') {
+      db.metode_bayar = Object.assign(db.metode_bayar || {}, {
+        qris_url: p.hapus_qris ? '' : (p.qris_base64 || (db.metode_bayar && db.metode_bayar.qris_url) || ''),
+        qris_nama: p.qris_nama || 'QRIS Resmi SI-TKA',
+        ewallet: Array.isArray(p.ewallet) ? p.ewallet : [],
+        bank: Array.isArray(p.bank) ? p.bank : [],
+        catatan: p.catatan || ''
+      });
+      save(db);
+      return { ok: true, data: db.metode_bayar };
+    }
+    if (a === 'bayar.simpanAdmin') {
+      if (p.id) {
+        var trE = db.transaksi.find(function (t) { return t.id === p.id; });
+        if (trE) Object.assign(trE, p);
+        save(db);
+        return { ok: true, data: trE };
+      }
+      var pkT = db.paket.find(function (x) { return x.id === p.paket_id; }) || {};
+      var kd = p.kode_khusus || ('TKA-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-PRO');
+      var trN = { id: 'TRX-' + Date.now().toString().slice(-5), user_id: p.user_id, paket_id: p.paket_id, nominal_tagihan: Number(p.nominal_tagihan) || pkT.harga_dasar || 50000, qris_label: p.qris_label || 'QRIS-ADM', qris_url: p.qris_base64 || (db.metode_bayar && db.metode_bayar.qris_url) || '', bukti_url: '', status_bayar: p.status_bayar || 'Kode_Diterbitkan', kode_khusus: kd, catatan_admin: p.catatan_admin || '', created_at: new Date().toISOString() };
+      db.transaksi.unshift(trN);
+      save(db);
+      return { ok: true, data: trN };
+    }
+    if (a === 'bayar.hapus') {
+      var tids = Array.isArray(p.ids) ? p.ids : (p.id ? [p.id] : []);
+      var t0 = db.transaksi.length;
+      db.transaksi = db.transaksi.filter(function (t) { return tids.indexOf(t.id) === -1; });
+      save(db);
+      return { ok: true, data: { terhapus: t0 - db.transaksi.length } };
+    }
     if (a === 'bayar.ajukan') {
       var pk = db.paket.find(function (x) { return x.id === p.paket_id; });
       var ada = db.transaksi.find(function (t) { return t.user_id === user.id && t.paket_id === p.paket_id && t.status_bayar !== 'Ditolak'; });
-      if (ada) return { ok: true, data: ada };
+      if (ada) return { ok: true, data: Object.assign({}, ada, { metode_bayar: db.metode_bayar }) };
       var nom = (Number(pk.harga_dasar) || 50000) + ((Math.abs(window.SI.hashData(user.id + pk.id)) % 899) + 101);
       var trx = {
         id: 'TRX-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
         user_id: user.id, paket_id: pk.id, nominal_tagihan: nom,
         qris_label: 'QRIS-' + user.id.slice(-3) + '-' + String(nom).slice(-3),
-        qris_url: '', bukti_url: '', status_bayar: 'Menunggu_Bayar', kode_khusus: '', catatan_admin: '',
+        qris_url: (db.metode_bayar && db.metode_bayar.qris_url) || '', bukti_url: '', status_bayar: 'Menunggu_Bayar', kode_khusus: '', catatan_admin: '',
         created_at: new Date().toISOString()
       };
       db.transaksi.unshift(trx);
       save(db);
-      return { ok: true, data: trx };
+      return { ok: true, data: Object.assign({}, trx, { metode_bayar: db.metode_bayar }) };
     }
     if (a === 'bayar.unggahBukti') {
       var tr = db.transaksi.find(function (t) { return t.id === p.transaksi_id; });
@@ -408,7 +467,7 @@ window.SITKA_MOCK = (function () {
     if (a === 'ujian.mulai') {
       var pk = db.paket.find(function (x) { return x.id === p.paket_id; });
       var soal = db.soal.filter(function (s) { return s.paket_id === p.paket_id; }).map(function (s) {
-        return { id: s.id, section_nama: s.section_nama, nomor_urut: s.nomor_urut, pertanyaan_teks: s.pertanyaan_teks, gambar_url: s.gambar_url, opsi_a: s.opsi_a, opsi_b: s.opsi_b, opsi_c: s.opsi_c, opsi_d: s.opsi_d, opsi_e: s.opsi_e };
+        return { id: s.id, section_nama: s.section_nama, nomor_urut: s.nomor_urut, tipe_soal: s.tipe_soal || 'PG', pertanyaan_teks: s.pertanyaan_teks, gambar_url: s.gambar_url, opsi_a: s.opsi_a, opsi_b: s.opsi_b, opsi_c: s.opsi_c, opsi_d: s.opsi_d, opsi_e: s.opsi_e };
       });
       var sesi = !p.mulaiBaru && db.riwayat.find(function (r) { return r.user_id === user.id && r.paket_id === p.paket_id && r.status_pengerjaan !== 'Selesai'; });
       if (!sesi) {

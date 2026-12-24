@@ -60,14 +60,17 @@
     render: function (ctx) {
       var paketsPromise = SI.Q('paket.list', { page: 1, perPage: 50 });
 
-      // Helper bersama: Modal Tambah / Edit Soal lengkap dengan Toolbar Simbol Matematika & Pratinjau Rumus
+      // Helper bersama: Modal Tambah / Edit Soal lengkap (PG, PGK, Benar-Salah + Toolbar Simbol Matematika & Pratinjau)
       function bukaModalFormSoal(pakets, soalEdit, defaultPaketId) {
         var s = soalEdit || {
           id: '', paket_id: defaultPaketId || (pakets[0] && pakets[0].id) || '',
-          section_nama: 'Bagian 1 — Penalaran Numerasi', pertanyaan_teks: '',
+          section_nama: 'Bagian 1 — Penalaran Numerasi', tipe_soal: 'PG', pertanyaan_teks: '',
           opsi_a: '', opsi_b: '', opsi_c: '', opsi_d: '', opsi_e: '',
           kunci_jawaban: 'A', tingkat_kesulitan: 'Sedang', pembahasan: ''
         };
+        var tipeAwal = String(s.tipe_soal || 'PG').toUpperCase();
+        var kunciPGK = String(s.kunci_jawaban || '').split(',').map(function (x) { return x.trim().toUpperCase(); });
+        var kunciBS = String(s.kunci_jawaban || 'B,S,B,S').split(',').map(function (x) { return x.trim().toUpperCase() === 'S' ? 'S' : 'B'; });
         var simbolList = [
           { lbl: '×', val: '×' }, { lbl: '÷', val: '÷' }, { lbl: '±', val: '±' },
           { lbl: '≤', val: '≤' }, { lbl: '≥', val: '≥' }, { lbl: '≠', val: '≠' },
@@ -79,7 +82,7 @@
         ];
 
         SI.Modal.buka({
-          judul: s.id ? 'Edit Butir Soal #' + (s.nomor_urut || '') : 'Tambah Butir Soal Baru',
+          judul: s.id ? 'Edit Butir Soal #' + (s.nomor_urut || '') : 'Tambah Butir Soal Standar TKA',
           besar: true,
           html:
             '<form id="formSoal">' +
@@ -87,7 +90,15 @@
                 '<div class="field"><label>Paket Tujuan</label><select class="select" id="slPaket">' +
                   pakets.map(function (pk) { return '<option value="' + esc(pk.id) + '"' + (s.paket_id === pk.id ? ' selected' : '') + '>' + esc(pk.nama_paket) + '</option>'; }).join('') +
                 '</select></div>' +
+                '<div class="field"><label>Jenis Soal Standar TKA</label><select class="select" id="slTipe">' +
+                  '<option value="PG"' + (tipeAwal === 'PG' ? ' selected' : '') + '>Pilihan Ganda (1 Jawaban Benar)</option>' +
+                  '<option value="PGK"' + (tipeAwal === 'PGK' ? ' selected' : '') + '>Pilihan Ganda Kompleks (Lebih dari 1 Jawaban)</option>' +
+                  '<option value="BS"' + (tipeAwal === 'BS' ? ' selected' : '') + '>Benar – Salah (Pernyataan Majemuk TKA)</option>' +
+                '</select></div>' +
+              '</div>' +
+              '<div class="form-row-2">' +
                 '<div class="field"><label>Nama Section / Bagian</label><input class="input" id="slSec" value="' + esc(s.section_nama) + '"></div>' +
+                '<div class="field"><label>Tingkat Kesulitan</label><select class="select" id="slDiff">' + ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option' + (s.tingkat_kesulitan === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div>' +
               '</div>' +
               '<div class="field"><label>Sisip Simbol & Rumus Matematika Cepat (klik untuk menyisipkan ke kolom aktif)</label>' +
                 '<div class="math-toolbar" id="mathToolbar">' +
@@ -98,16 +109,29 @@
                 '<div class="math-preview-box math-body" id="slPrevBox"><strong>Pratinjau Rumus:</strong> <span id="slPrevTxt">' + SI.formatMath(s.pertanyaan_teks || 'Pratinjau soal & simbol matematika tampil otomatis di sini...') + '</span></div>' +
               '</div>' +
               '<div class="form-row-2">' +
-                '<div class="field"><label>Opsi A</label><input class="input" id="slA" value="' + esc(s.opsi_a) + '" required></div>' +
-                '<div class="field"><label>Opsi B</label><input class="input" id="slB" value="' + esc(s.opsi_b) + '" required></div>' +
-                '<div class="field"><label>Opsi C</label><input class="input" id="slC" value="' + esc(s.opsi_c) + '" required></div>' +
-                '<div class="field"><label>Opsi D</label><input class="input" id="slD" value="' + esc(s.opsi_d) + '" required></div>' +
+                '<div class="field"><label id="lblOpsiA">' + (tipeAwal === 'BS' ? 'Pernyataan 1 (A)' : 'Opsi A') + '</label><input class="input" id="slA" value="' + esc(s.opsi_a) + '" required></div>' +
+                '<div class="field"><label id="lblOpsiB">' + (tipeAwal === 'BS' ? 'Pernyataan 2 (B)' : 'Opsi B') + '</label><input class="input" id="slB" value="' + esc(s.opsi_b) + '" required></div>' +
+                '<div class="field"><label id="lblOpsiC">' + (tipeAwal === 'BS' ? 'Pernyataan 3 (C)' : 'Opsi C') + '</label><input class="input" id="slC" value="' + esc(s.opsi_c) + '"></div>' +
+                '<div class="field"><label id="lblOpsiD">' + (tipeAwal === 'BS' ? 'Pernyataan 4 (D)' : 'Opsi D') + '</label><input class="input" id="slD" value="' + esc(s.opsi_d) + '"></div>' +
               '</div>' +
-              '<div class="form-row-2">' +
-                '<div class="field"><label>Opsi E (Opsional)</label><input class="input" id="slE" value="' + esc(s.opsi_e || '') + '" placeholder="Kosongkan jika 4 opsi (A-D)"></div>' +
-                '<div class="form-row-2">' +
-                  '<div class="field"><label>Kunci</label><select class="select" id="slKunci">' + ['A', 'B', 'C', 'D', 'E'].map(function (k) { return '<option' + (s.kunci_jawaban === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
-                  '<div class="field"><label>Kesulitan</label><select class="select" id="slDiff">' + ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option' + (s.tingkat_kesulitan === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div>' +
+              '<div class="field"><label id="lblOpsiE">' + (tipeAwal === 'BS' ? 'Pernyataan 5 (E — Opsional)' : 'Opsi E (Opsional)') + '</label><input class="input" id="slE" value="' + esc(s.opsi_e || '') + '" placeholder="Kosongkan jika hanya 4 opsi/pernyataan"></div>' +
+              '<div class="card" style="background:var(--bg);padding:12px 14px;margin-bottom:14px">' +
+                '<div id="kunciBoxPG"' + (tipeAwal !== 'PG' ? ' hidden' : '') + '>' +
+                  '<div class="field" style="margin:0"><label>Kunci Jawaban (Pilihan Ganda)</label><select class="select" id="slKunciPG">' + ['A', 'B', 'C', 'D', 'E'].map(function (k) { return '<option' + (s.kunci_jawaban === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
+                '</div>' +
+                '<div id="kunciBoxPGK"' + (tipeAwal !== 'PGK' ? ' hidden' : '') + '>' +
+                  '<label style="display:block;font-size:13.5px;font-weight:600;margin-bottom:8px">Kunci Jawaban Benar (Centang lebih dari 1 opsi)</label>' +
+                  '<div style="display:flex;gap:14px;flex-wrap:wrap">' + ['A', 'B', 'C', 'D', 'E'].map(function (k) {
+                    return '<label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer"><input type="checkbox" class="soal-chk" data-kpgk="' + k + '"' + (kunciPGK.indexOf(k) > -1 ? ' checked' : '') + ' style="margin:0"> Opsi ' + k + '</label>';
+                  }).join('') + '</div>' +
+                '</div>' +
+                '<div id="kunciBoxBS"' + (tipeAwal !== 'BS' ? ' hidden' : '') + '>' +
+                  '<label style="display:block;font-size:13.5px;font-weight:600;margin-bottom:8px">Kunci Benar / Salah per Pernyataan (mengikuti pernyataan yang diisi)</label>' +
+                  '<div class="form-row-2" style="gap:8px">' + ['1 (A)', '2 (B)', '3 (C)', '4 (D)', '5 (E)'].map(function (lbl, idx) {
+                    var v = kunciBS[idx] || 'B';
+                    return '<div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface);padding:6px 10px;border-radius:8px;border:1px solid var(--border)"><span style="font-size:13px;font-weight:600">Pernyataan ' + lbl + '</span>' +
+                      '<select class="select" style="width:auto;min-height:32px;padding:2px 8px" data-kbs="' + idx + '"><option value="B"' + (v === 'B' ? ' selected' : '') + '>Benar (B)</option><option value="S"' + (v === 'S' ? ' selected' : '') + '>Salah (S)</option></select></div>';
+                  }).join('') + '</div>' +
                 '</div>' +
               '</div>' +
               '<div class="field"><label>Pembahasan</label><textarea class="textarea" id="slBahas" placeholder="Penjelasan langkah penyelesaian...">' + esc(s.pembahasan) + '</textarea></div>' +
@@ -121,6 +145,16 @@
             ['slTanya', 'slA', 'slB', 'slC', 'slD', 'slE', 'slBahas'].forEach(function (fid) {
               var el = document.getElementById(fid);
               if (el) el.addEventListener('focus', function () { activeInp = el; });
+            });
+            document.getElementById('slTipe').addEventListener('change', function (e) {
+              var t = e.target.value;
+              document.getElementById('kunciBoxPG').hidden = t !== 'PG';
+              document.getElementById('kunciBoxPGK').hidden = t !== 'PGK';
+              document.getElementById('kunciBoxBS').hidden = t !== 'BS';
+              ['A', 'B', 'C', 'D', 'E'].forEach(function (k, idx) {
+                var lb = document.getElementById('lblOpsi' + k);
+                if (lb) lb.textContent = t === 'BS' ? ('Pernyataan ' + (idx + 1) + ' (' + k + ')' + (k === 'E' ? ' — Opsional' : '')) : ('Opsi ' + k + (k === 'E' ? ' (Opsional)' : ''));
+              });
             });
             document.getElementById('slTanya').addEventListener('input', function (e) {
               document.getElementById('slPrevTxt').innerHTML = SI.formatMath(e.target.value || 'Pratinjau soal & simbol matematika tampil otomatis di sini...');
@@ -140,17 +174,32 @@
             });
             document.getElementById('formSoal').addEventListener('submit', function (e) {
               e.preventDefault();
+              var tipe = document.getElementById('slTipe').value;
+              var opsiVals = ['slA', 'slB', 'slC', 'slD', 'slE'].map(function (id) { return document.getElementById(id).value.trim(); });
+              var kunci = document.getElementById('slKunciPG').value;
+              if (tipe === 'PGK') {
+                var arrPgk = [];
+                document.querySelectorAll('[data-kpgk]:checked').forEach(function (c) { arrPgk.push(c.getAttribute('data-kpgk')); });
+                if (arrPgk.length < 1) { SI.Toast.warn('Centang minimal 1 jawaban benar untuk Pilihan Ganda Kompleks.'); return; }
+                kunci = arrPgk.join(',');
+              } else if (tipe === 'BS') {
+                var arrBs = [];
+                opsiVals.forEach(function (ov, idx) {
+                  if (ov) {
+                    var selEl = document.querySelector('[data-kbs="' + idx + '"]');
+                    arrBs.push(selEl ? selEl.value : 'B');
+                  }
+                });
+                kunci = arrBs.join(',');
+              }
               SI.T('soal.simpan', {
                 id: s.id || '',
                 paket_id: document.getElementById('slPaket').value,
                 section_nama: document.getElementById('slSec').value,
+                tipe_soal: tipe,
                 pertanyaan_teks: document.getElementById('slTanya').value,
-                opsi_a: document.getElementById('slA').value,
-                opsi_b: document.getElementById('slB').value,
-                opsi_c: document.getElementById('slC').value,
-                opsi_d: document.getElementById('slD').value,
-                opsi_e: document.getElementById('slE').value,
-                kunci_jawaban: document.getElementById('slKunci').value,
+                opsi_a: opsiVals[0], opsi_b: opsiVals[1], opsi_c: opsiVals[2], opsi_d: opsiVals[3], opsi_e: opsiVals[4],
+                kunci_jawaban: kunci,
                 tingkat_kesulitan: document.getElementById('slDiff').value,
                 pembahasan: document.getElementById('slBahas').value
               }).then(function () {
@@ -272,10 +321,14 @@
                 '</div>' +
               '</div>' +
               soals.items.map(function (s) {
-                var opsiRingkas = ['A', 'B', 'C', 'D', 'E'].filter(function (k) { return !!s['opsi_' + k.toLowerCase()]; }).map(function (k) {
-                  var isKey = String(s.kunci_jawaban).toUpperCase() === k;
+                var tp = String(s.tipe_soal || 'PG').toUpperCase();
+                var tpLabel = tp === 'PGK' ? 'PG Kompleks' : (tp === 'BS' ? 'Benar–Salah' : 'PG');
+                var kunciArr = String(s.kunci_jawaban || '').toUpperCase().split(',').map(function (x) { return x.trim(); });
+                var opsiRingkas = ['A', 'B', 'C', 'D', 'E'].filter(function (k) { return !!s['opsi_' + k.toLowerCase()]; }).map(function (k, idx) {
+                  var isKey = tp === 'BS' ? (kunciArr[idx] === 'B') : (kunciArr.indexOf(k) > -1);
+                  var tagBs = tp === 'BS' ? (' <span class="badge ' + (kunciArr[idx] === 'S' ? 'badge-danger' : 'badge-ok') + '" style="margin-left:6px">' + (kunciArr[idx] === 'S' ? 'Salah' : 'Benar') + '</span>') : '';
                   return '<div style="padding:6px 10px;border-radius:7px;font-size:13px;border:1px solid ' + (isKey ? '#99F6E4' : 'var(--border)') + ';background:' + (isKey ? '#F0FDFA' : 'var(--bg)') + '">' +
-                    '<strong>' + k + '.</strong> <span class="math-body">' + SI.formatMath(s['opsi_' + k.toLowerCase()]) + '</span></div>';
+                    '<strong>' + (tp === 'BS' ? (idx + 1) : k) + '.</strong> <span class="math-body">' + SI.formatMath(s['opsi_' + k.toLowerCase()]) + '</span>' + tagBs + '</div>';
                 }).join('');
                 return '<div class="soal-item-card" data-soal-wrap="' + esc(s.id) + '">' +
                   '<input type="checkbox" class="soal-chk" data-chk-soal="' + esc(s.id) + '" aria-label="Pilih soal ' + s.nomor_urut + '">' +
@@ -283,6 +336,7 @@
                     '<div class="card-head" style="margin-bottom:8px;flex-wrap:wrap">' +
                       '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
                         '<span class="badge badge-info">No. ' + s.nomor_urut + '</span>' +
+                        '<span class="badge ' + (tp === 'PG' ? 'badge-neutral' : 'badge-premium') + '">' + tpLabel + '</span>' +
                         '<span class="badge badge-neutral">' + esc(s.section_nama) + '</span>' +
                         '<span class="badge badge-warn">' + esc(s.tingkat_kesulitan || 'Sedang') + '</span>' +
                         '<span class="badge badge-ok">Kunci: ' + esc(s.kunci_jawaban) + '</span>' +
@@ -462,33 +516,89 @@
     }
   });
 
-  // ---------- 3. PAKET UJIAN & PENGATURAN JEDA 60 MENIT ----------
+  // ---------- 3. PAKET UJIAN & PENGATURAN JEDA 60 MENIT (FILTER + PILIH & HAPUS MASSAL) ----------
   SI.Router.daftar('admin-paket', {
     judul: 'Paket Ujian & Jeda TKA',
     role: 'admin',
     kerangka: 'tabel',
     muat: function () { return [['paket.list', { page: 1, perPage: 10 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1;
-      return SI.Q('paket.list', { page: page, perPage: 10 }).then(function (res) {
+      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', status = ctx.st.status || '', jeda = ctx.st.jeda || '';
+      return SI.Q('paket.list', { page: page, perPage: 10, q: q, tipe: tipe, status: status, jeda: jeda }).then(function (res) {
         if (ctx.basi()) return;
+        var terpilih = {};
+
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda 60 Menit</h1><p>Atur akses Gratis/Premium, harga dasar, durasi ujian, dan jeda transisi antar-bagian/soal.</p></div>' +
+          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda 60 Menit</h1><p>Atur akses Gratis/Premium, harga dasar, durasi ujian, jeda transisi, serta kelola paket secara massal.</p></div>' +
             '<div class="page-actions"><button type="button" class="btn btn-primary btn-sm" id="btnTambahPaket">' + Ikon('plus', 15) + '<span>Buat Paket Baru</span></button></div>' +
           '</div>' +
-          '<div class="table-wrap"><table class="data-table"><thead><tr><th>Nama Paket</th><th>Akses</th><th>Harga</th><th>Soal</th><th>Jeda Transisi</th><th>Aksi</th></tr></thead><tbody>' +
-            res.items.map(function (pk) {
-              return '<tr><td class="td-trunc"><strong>' + esc(pk.nama_paket) + '</strong><div style="font-size:12px;color:var(--muted)">' + esc(pk.mata_pelajaran) + '</div></td>' +
-                '<td><span class="badge ' + (pk.tipe_akses === 'Premium' ? 'badge-premium' : 'badge-free') + '">' + esc(pk.tipe_akses) + '</span></td>' +
-                '<td class="mono">' + (pk.tipe_akses === 'Premium' ? SI.formatRupiah(pk.harga_dasar) : 'Gratis') + '</td>' +
-                '<td class="mono">' + (pk.jumlah_soal || 0) + '</td>' +
-                '<td><span class="badge badge-info">' + (pk.jeda_transisi_menit || 60) + ' menit (' + esc(pk.cakupan_jeda || 'antar_section') + ')</span></td>' +
-                '<td><button type="button" class="btn btn-secondary btn-sm" data-edit-pk="' + esc(pk.id) + '">Edit</button></td></tr>';
-            }).join('') +
-          '</tbody></table></div>' + SI.renderPagination(res.meta, 'admpk');
+          '<div class="toolbar"><div class="toolbar-group">' +
+            '<input class="input input-search" id="cariPkAdm" value="' + esc(q) + '" placeholder="Cari nama paket atau mata pelajaran...">' +
+            '<select class="select select-inline" id="fltTipePk">' +
+              '<option value="">Semua Akses</option>' +
+              '<option value="Gratis"' + (tipe === 'Gratis' ? ' selected' : '') + '>Gratis</option>' +
+              '<option value="Premium"' + (tipe === 'Premium' ? ' selected' : '') + '>Premium</option>' +
+            '</select>' +
+            '<select class="select select-inline" id="fltStatusPk">' +
+              '<option value="">Semua Status</option>' +
+              '<option value="aktif"' + (status === 'aktif' ? ' selected' : '') + '>Aktif</option>' +
+              '<option value="arsip"' + (status === 'arsip' ? ' selected' : '') + '>Arsip</option>' +
+            '</select>' +
+            '<select class="select select-inline" id="fltJedaPk">' +
+              '<option value="">Semua Jeda</option>' +
+              '<option value="ada"' + (jeda === 'ada' ? ' selected' : '') + '>Dengan Jeda Transisi</option>' +
+              '<option value="tanpa"' + (jeda === 'tanpa' ? ' selected' : '') + '>Tanpa Jeda (0 mnt)</option>' +
+            '</select>' +
+          '</div></div>' +
+          (res.items.length ? (
+            '<div class="bulk-bar">' +
+              '<label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer">' +
+                '<input type="checkbox" class="soal-chk" id="chkAllPk" style="margin:0"> <span>Pilih semua di halaman ini (' + res.items.length + ')</span>' +
+              '</label>' +
+              '<div style="display:flex;align-items:center;gap:8px">' +
+                '<span class="badge badge-info" id="lblPkTerpilih">0 dipilih</span>' +
+                '<button type="button" class="btn btn-danger btn-sm" id="btnHapusPkMassal" disabled>' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:38px"></th><th>Nama Paket</th><th>Akses</th><th>Harga</th><th>Soal</th><th>Jeda Transisi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
+              res.items.map(function (pk) {
+                return '<tr><td><input type="checkbox" class="soal-chk" data-chk-pk="' + esc(pk.id) + '" aria-label="Pilih paket ' + esc(pk.nama_paket) + '"></td>' +
+                  '<td class="td-trunc"><strong>' + esc(pk.nama_paket) + '</strong><div style="font-size:12px;color:var(--muted)">' + esc(pk.mata_pelajaran) + '</div></td>' +
+                  '<td><span class="badge ' + (pk.tipe_akses === 'Premium' ? 'badge-premium' : 'badge-free') + '">' + esc(pk.tipe_akses) + '</span></td>' +
+                  '<td class="mono">' + (pk.tipe_akses === 'Premium' ? SI.formatRupiah(pk.harga_dasar) : 'Gratis') + '</td>' +
+                  '<td class="mono">' + (pk.jumlah_soal || 0) + '</td>' +
+                  '<td><span class="badge badge-info">' + (pk.jeda_transisi_menit || 0) + ' mnt (' + esc(pk.cakupan_jeda || 'antar_section') + ')</span></td>' +
+                  '<td><span class="badge ' + (pk.status === 'aktif' ? 'badge-ok' : 'badge-neutral') + '">' + esc(pk.status || 'aktif') + '</span></td>' +
+                  '<td style="white-space:nowrap"><div style="display:inline-flex;gap:6px">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-edit-pk="' + esc(pk.id) + '">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
+                    '<button type="button" class="btn btn-danger-outline btn-sm" data-hapus-pk="' + esc(pk.id) + '">' + Ikon('trash', 14) + '<span>Hapus</span></button>' +
+                  '</div></td></tr>';
+              }).join('') +
+            '</tbody></table></div>' + SI.renderPagination(res.meta, 'admpk')
+          ) : '<div class="empty-state"><div class="empty-ico">' + Ikon('layers', 24) + '</div><h3>Paket Tidak Ditemukan</h3><p>Ubah filter pencarian atau buat paket baru.</p></div>');
+
+        function konfirmasiHapusPaket(ids, judul) {
+          SI.Modal.buka({
+            judul: judul,
+            html:
+              '<p style="margin:0 0 12px;color:var(--muted)">Paket yang dihapus tidak dapat dikembalikan.</p>' +
+              '<label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer"><input type="checkbox" class="soal-chk" id="chkIkutSoal" checked style="margin:0"> Sekaligus hapus semua butir soal di dalam paket tersebut</label>',
+            footer: '<button type="button" class="btn btn-secondary" onclick="SI.Modal.tutup()">Batal</button><button type="button" class="btn btn-danger" id="btnKonfDelPk">' + Ikon('trash', 14) + '<span>Ya, Hapus Paket</span></button>',
+            onReady: function () {
+              document.getElementById('btnKonfDelPk').addEventListener('click', function () {
+                var hapusSoal = document.getElementById('chkIkutSoal').checked;
+                SI.Modal.tutup();
+                SI.T('paket.hapus', { ids: ids, hapus_soal: hapusSoal }).then(function (r) {
+                  SI.Toast.ok((r.terhapus || ids.length) + ' paket berhasil dihapus.');
+                  SI.Router.muatUlang();
+                }).catch(function (ex) { SI.Toast.err(ex.message); });
+              });
+            }
+          });
+        }
 
         function bukaFormPaket(pk) {
-          pk = pk || { nama_paket: '', mata_pelajaran: 'Simulasi TKA Lengkap', deskripsi: '', tipe_akses: 'Premium', harga_dasar: 50000, durasi_total_menit: 120, jeda_transisi_menit: 60, cakupan_jeda: 'antar_section' };
+          pk = pk || { nama_paket: '', mata_pelajaran: 'Simulasi TKA Lengkap', deskripsi: '', tipe_akses: 'Premium', harga_dasar: 50000, durasi_total_menit: 120, jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', status: 'aktif' };
           SI.Modal.buka({
             judul: pk.id ? 'Edit Paket Latihan' : 'Buat Paket Latihan / Simulasi TKA',
             besar: true,
@@ -509,7 +619,10 @@
                     '<div class="field" style="margin-bottom:0"><label>Durasi Total (Menit)</label><input class="input" id="pkDurasi" type="number" value="' + (pk.durasi_total_menit || 90) + '"></div>' +
                     '<div class="field" style="margin-bottom:0"><label>Jeda Transisi (Menit)</label><input class="input" id="pkJeda" type="number" value="' + (pk.jeda_transisi_menit === undefined ? 60 : pk.jeda_transisi_menit) + '"></div>' +
                   '</div>' +
-                  '<div class="field" style="margin:10px 0 0"><label>Cakupan Jeda Waktu</label><select class="select" id="pkCakupan"><option value="antar_section"' + (pk.cakupan_jeda === 'antar_section' ? ' selected' : '') + '>Antar Section / Bagian</option><option value="antar_soal"' + (pk.cakupan_jeda === 'antar_soal' ? ' selected' : '') + '>Antar Soal</option><option value="keduanya"' + (pk.cakupan_jeda === 'keduanya' ? ' selected' : '') + '>Keduanya</option></select></div>' +
+                  '<div class="form-row-2" style="margin-top:10px">' +
+                    '<div class="field" style="margin-bottom:0"><label>Cakupan Jeda Waktu</label><select class="select" id="pkCakupan"><option value="antar_section"' + (pk.cakupan_jeda === 'antar_section' ? ' selected' : '') + '>Antar Section / Bagian</option><option value="antar_soal"' + (pk.cakupan_jeda === 'antar_soal' ? ' selected' : '') + '>Antar Soal</option><option value="keduanya"' + (pk.cakupan_jeda === 'keduanya' ? ' selected' : '') + '>Keduanya</option></select></div>' +
+                    '<div class="field" style="margin-bottom:0"><label>Status Paket</label><select class="select" id="pkStatus"><option value="aktif"' + (pk.status !== 'arsip' ? ' selected' : '') + '>Aktif (Tampil di Murid)</option><option value="arsip"' + (pk.status === 'arsip' ? ' selected' : '') + '>Arsip (Disembunyikan)</option></select></div>' +
+                  '</div>' +
                 '</div>' +
                 '<button type="submit" class="btn btn-primary">Simpan Paket</button>' +
               '</form>',
@@ -520,7 +633,8 @@
                   id: pk.id || '', nama_paket: document.getElementById('pkNama').value, mata_pelajaran: document.getElementById('pkMapel').value,
                   deskripsi: document.getElementById('pkDesk').value, tipe_akses: document.getElementById('pkTipe').value,
                   harga_dasar: Number(document.getElementById('pkHarga').value), durasi_total_menit: Number(document.getElementById('pkDurasi').value),
-                  jeda_transisi_menit: Number(document.getElementById('pkJeda').value), cakupan_jeda: document.getElementById('pkCakupan').value
+                  jeda_transisi_menit: Number(document.getElementById('pkJeda').value), cakupan_jeda: document.getElementById('pkCakupan').value,
+                  status: document.getElementById('pkStatus').value
                 }).then(function () { SI.Toast.ok('Paket latihan disimpan.'); SI.Modal.tutup(); SI.Router.muatUlang(); })
                   .catch(function (ex) { SI.Toast.err(ex.message); });
               });
@@ -530,10 +644,44 @@
 
         ctx.nanti(function () {
           document.getElementById('btnTambahPaket').addEventListener('click', function () { bukaFormPaket(); });
+          document.getElementById('cariPkAdm').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltTipePk').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          document.getElementById('fltStatusPk').addEventListener('change', function (e) { ctx.st.status = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          document.getElementById('fltJedaPk').addEventListener('change', function (e) { ctx.st.jeda = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+
+          function updateBulkPk() {
+            var ids = Object.keys(terpilih).filter(function (k) { return terpilih[k]; });
+            var lbl = document.getElementById('lblPkTerpilih'), btn = document.getElementById('btnHapusPkMassal');
+            if (lbl) lbl.textContent = ids.length + ' dipilih';
+            if (btn) { btn.disabled = !ids.length; btn.innerHTML = Ikon('trash', 14) + '<span>Hapus Terpilih (' + ids.length + ')</span>'; }
+          }
+          var chkAll = document.getElementById('chkAllPk');
+          if (chkAll) {
+            chkAll.addEventListener('change', function () {
+              ctx.el.querySelectorAll('[data-chk-pk]').forEach(function (c) { c.checked = chkAll.checked; terpilih[c.getAttribute('data-chk-pk')] = chkAll.checked; });
+              updateBulkPk();
+            });
+          }
+          ctx.el.querySelectorAll('[data-chk-pk]').forEach(function (c) {
+            c.addEventListener('change', function () { terpilih[c.getAttribute('data-chk-pk')] = c.checked; updateBulkPk(); });
+          });
+          var btnMass = document.getElementById('btnHapusPkMassal');
+          if (btnMass) btnMass.addEventListener('click', function () {
+            var ids = Object.keys(terpilih).filter(function (k) { return terpilih[k]; });
+            if (ids.length) konfirmasiHapusPaket(ids, 'Hapus ' + ids.length + ' Paket Terpilih?');
+          });
+
           ctx.el.querySelectorAll('[data-edit-pk]').forEach(function (b) {
             b.addEventListener('click', function () {
               var pk = res.items.find(function (x) { return x.id === b.getAttribute('data-edit-pk'); });
               bukaFormPaket(pk);
+            });
+          });
+          ctx.el.querySelectorAll('[data-hapus-pk]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var pid = b.getAttribute('data-hapus-pk');
+              var pk = res.items.find(function (x) { return x.id === pid; });
+              konfirmasiHapusPaket([pid], 'Hapus Paket "' + ((pk && pk.nama_paket) || pid) + '"?');
             });
           });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
@@ -542,48 +690,222 @@
     }
   });
 
-  // ---------- 4. VERIFIKASI QRIS UNIK PER ANAK (SPLIT LAYOUT 55/45) & KODE KHUSUS ----------
+  // ---------- 4. QRIS, METODE BAYAR (E-WALLET & BANK) & CRUD KODE AKSES ----------
   SI.Router.daftar('admin-bayar', {
-    judul: 'Verifikasi QRIS & Kode Khusus',
+    judul: 'QRIS, Metode Bayar & Kode Akses',
     role: 'admin',
     kerangka: 'tabel',
-    muat: function () { return [['bayar.listAdmin', { page: 1, perPage: 10 }]]; },
+    muat: function () { return [['bayar.listAdmin', { page: 1, perPage: 10 }], ['bayar.metodeGet', {}]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, status = ctx.st.status || '';
-      return SI.Q('bayar.listAdmin', { page: page, perPage: 10, status: status }).then(function (res) {
+      var modeTab = ctx.st.modeTab || 'transaksi'; // 'transaksi' | 'metode'
+      var page = ctx.st.page || 1, status = ctx.st.status || '', q = ctx.st.q || '';
+
+      return Promise.all([
+        SI.Q('bayar.listAdmin', { page: page, perPage: 10, status: status, q: q }),
+        SI.Q('bayar.metodeGet', {}),
+        SI.Q('admin.users', { page: 1, perPage: 100, role: 'murid' }),
+        SI.Q('paket.list', { page: 1, perPage: 50, tipe: 'Premium' })
+      ]).then(function (all) {
         if (ctx.basi()) return;
+        var res = all[0], metode = all[1] || { ewallet: [], bank: [] }, muridList = all[2].items || [], paketPrem = all[3].items || [];
+
+        var headerHtml =
+          '<div class="page-head"><div><h1>QRIS, Metode Pembayaran & Kode Akses</h1><p>Kelola transaksi & Kode Khusus (CRUD), unggah QRIS Statis utama, serta tambahkan E-Wallet & Rekening Bank.</p></div>' +
+            '<div class="page-actions">' +
+              '<button type="button" class="btn btn-primary btn-sm" id="btnBuatTrxManual">' + Ikon('plus', 15) + '<span>Buat Transaksi / Kode</span></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="tabs">' +
+            '<button type="button" class="tab-btn ' + (modeTab === 'transaksi' ? 'aktif' : '') + '" data-mtab="transaksi">Transaksi & Kode Akses (CRUD)</button>' +
+            '<button type="button" class="tab-btn ' + (modeTab === 'metode' ? 'aktif' : '') + '" data-mtab="metode">Pengaturan QRIS Statis, E-Wallet & Bank</button>' +
+          '</div>';
+
+        // Helper Modal CRUD Transaksi/Kode Manual
+        function bukaModalTrx(trxEdit) {
+          var t = trxEdit || { id: '', user_id: (muridList[0] && muridList[0].id) || '', paket_id: (paketPrem[0] && paketPrem[0].id) || '', nominal_tagihan: 50000, qris_label: '', status_bayar: 'Kode_Diterbitkan', kode_khusus: '', catatan_admin: '' };
+          SI.Modal.buka({
+            judul: t.id ? 'Edit Transaksi & Kode Akses' : 'Buat Transaksi / Terbitkan Kode Khusus Manual',
+            besar: true,
+            html:
+              '<form id="formTrxAdm">' +
+                (!t.id ? (
+                  '<div class="form-row-2">' +
+                    '<div class="field"><label>Pilih Murid</label><select class="select" id="txUsr" required>' +
+                      muridList.map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(u.nama_lengkap) + ' (' + esc(u.email) + ')</option>'; }).join('') +
+                    '</select></div>' +
+                    '<div class="field"><label>Pilih Paket Premium</label><select class="select" id="txPkt" required>' +
+                      paketPrem.map(function (pk) { return '<option value="' + esc(pk.id) + '">' + esc(pk.nama_paket) + ' (' + SI.formatRupiah(pk.harga_dasar) + ')</option>'; }).join('') +
+                    '</select></div>' +
+                  '</div>'
+                ) : '') +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Nominal Tagihan (Rp)</label><input class="input mono" id="txNom" type="number" value="' + (t.nominal_tagihan || 50000) + '"></div>' +
+                  '<div class="field"><label>Status Akses</label><select class="select" id="txSt">' +
+                    ['Menunggu_Bayar', 'Menunggu_Verifikasi', 'Kode_Diterbitkan', 'Terbuka', 'Ditolak'].map(function (st) {
+                      return '<option value="' + st + '"' + (t.status_bayar === st ? ' selected' : '') + '>' + st.replace(/_/g, ' ') + '</option>';
+                    }).join('') +
+                  '</select></div>' +
+                '</div>' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Kode Khusus (kosongkan agar otomatis)</label><input class="input mono" id="txKode" value="' + esc(t.kode_khusus || '') + '" placeholder="TKA-XXXX-XXXX"></div>' +
+                  '<div class="field"><label>Label QRIS Anak (opsional)</label><input class="input" id="txLbl" value="' + esc(t.qris_label || '') + '" placeholder="Misal: QRIS-Aisyah"></div>' +
+                '</div>' +
+                '<div class="field"><label>Unggah QRIS Khusus Anak Ini (opsional)</label><input type="file" class="input" id="txQrisFile" accept="image/*"></div>' +
+                '<div class="field"><label>Catatan Admin</label><input class="input" id="txCat" value="' + esc(t.catatan_admin || '') + '" placeholder="Catatan untuk murid..."></div>' +
+                '<button type="submit" class="btn btn-primary">' + (t.id ? 'Simpan Perubahan' : 'Simpan & Terbitkan') + '</button>' +
+              '</form>',
+            onReady: function () {
+              document.getElementById('formTrxAdm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                var f = document.getElementById('txQrisFile').files[0];
+                var basePl = {
+                  id: t.id || '',
+                  user_id: t.id ? t.user_id : (document.getElementById('txUsr') && document.getElementById('txUsr').value),
+                  paket_id: t.id ? t.paket_id : (document.getElementById('txPkt') && document.getElementById('txPkt').value),
+                  nominal_tagihan: Number(document.getElementById('txNom').value),
+                  status_bayar: document.getElementById('txSt').value,
+                  kode_khusus: document.getElementById('txKode').value.trim(),
+                  qris_label: document.getElementById('txLbl').value.trim(),
+                  catatan_admin: document.getElementById('txCat').value.trim()
+                };
+                (f ? SI.bacaFileBase64(f).then(function (r) { basePl.qris_base64 = r.base64; basePl.qris_mime = r.type; return basePl; }) : Promise.resolve(basePl))
+                  .then(function (pl) { return SI.T('bayar.simpanAdmin', pl, { sesudah: [['auth.boot', {}]] }); })
+                  .then(function () { SI.Toast.ok('Data transaksi & kode akses disimpan.'); SI.Modal.tutup(); window.Shell.terpasang = false; SI.Router.muatUlang(); })
+                  .catch(function (ex) { SI.Toast.err(ex.message); });
+              });
+            }
+          });
+        }
+
+        // TAB 2: PENGATURAN QRIS STATIS UTAMA, E-WALLET & REKENING BANK
+        if (modeTab === 'metode') {
+          var ewList = (metode.ewallet || []).map(function (x) { return Object.assign({}, x); });
+          var bankList = (metode.bank || []).map(function (x) { return Object.assign({}, x); });
+          var newQrisBase64 = '', newQrisMime = '', hapusQrisFlag = false;
+
+          function renderMetodeBody() {
+            var qPreview = newQrisBase64 || (!hapusQrisFlag && metode.qris_url) || '';
+            ctx.el.innerHTML =
+              headerHtml +
+              '<div class="grid-2">' +
+                '<div class="card">' +
+                  '<div class="card-head"><h3 class="card-title">1. QRIS Statis Utama (Default Murid)</h3><span class="badge ' + (qPreview ? 'badge-ok' : 'badge-neutral') + '">' + (qPreview ? 'Terpasang' : 'Belum Unggah') + '</span></div>' +
+                  '<p class="field-hint" style="margin-top:0">Gambar QRIS Statis ini otomatis ditampilkan ke setiap murid saat membuka paket Premium (tetap dapat diganti per anak di tab Transaksi).</p>' +
+                  '<div class="qris-frame" style="margin-bottom:12px">' +
+                    (qPreview ? '<img src="' + esc(qPreview) + '" alt="QRIS Statis Utama" style="max-height:220px;margin:0 auto 10px;border-radius:10px">' : '<div style="padding:36px 12px;color:var(--muted);font-size:13px">Belum ada gambar QRIS Statis yang diunggah</div>') +
+                    '<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">' +
+                      '<label class="btn btn-primary btn-sm" style="cursor:pointer">' + Ikon('upload', 14) + '<span>Unggah Gambar QRIS</span><input type="file" id="inQrisMaster" accept="image/*" style="display:none"></label>' +
+                      (qPreview ? '<button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusQrisMaster">Hapus Gambar</button>' : '') +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="field"><label>Nama Merchant / Label QRIS</label><input class="input" id="inQrisNama" value="' + esc(metode.qris_nama || 'QRIS Resmi SI-TKA') + '"></div>' +
+                  '<div class="field"><label>Catatan / Instruksi Pembayaran untuk Murid</label><textarea class="textarea" id="inCatBayar">' + esc(metode.catatan || '') + '</textarea></div>' +
+                '</div>' +
+                '<div>' +
+                  '<div class="card" style="margin-bottom:16px">' +
+                    '<div class="card-head"><h3 class="card-title">2. Pembayaran E-Wallet (Opsional)</h3><button type="button" class="btn btn-secondary btn-sm" id="btnAddEw">' + Ikon('plus', 14) + '<span>Tambah E-Wallet</span></button></div>' +
+                    (ewList.length ? ewList.map(function (w, i) {
+                      return '<div class="form-row-2" style="gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)">' +
+                        '<input class="input" data-ew-f="nama" data-i="' + i + '" value="' + esc(w.nama || '') + '" placeholder="DANA / GoPay / OVO">' +
+                        '<div style="display:flex;gap:6px"><input class="input mono" data-ew-f="nomor" data-i="' + i + '" value="' + esc(w.nomor || '') + '" placeholder="08xxxxxxxxxx"><button type="button" class="btn btn-danger-outline btn-icon" data-del-ew="' + i + '" aria-label="Hapus">' + Ikon('trash', 14) + '</button></div>' +
+                        '<input class="input" style="grid-column:1/-1" data-ew-f="atas_nama" data-i="' + i + '" value="' + esc(w.atas_nama || '') + '" placeholder="Atas nama pemilik akun">' +
+                      '</div>';
+                    }).join('') : '<p class="field-hint" style="margin:0">Belum ada E-Wallet ditambahkan (opsional).</p>') +
+                  '</div>' +
+                  '<div class="card" style="margin-bottom:16px">' +
+                    '<div class="card-head"><h3 class="card-title">3. Transfer Rekening Bank (Opsional)</h3><button type="button" class="btn btn-secondary btn-sm" id="btnAddBank">' + Ikon('plus', 14) + '<span>Tambah Rekening</span></button></div>' +
+                    (bankList.length ? bankList.map(function (b, i) {
+                      return '<div class="form-row-2" style="gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)">' +
+                        '<input class="input" data-bk-f="nama" data-i="' + i + '" value="' + esc(b.nama || '') + '" placeholder="Nama Bank (BRI / BCA / BSI)">' +
+                        '<div style="display:flex;gap:6px"><input class="input mono" data-bk-f="nomor" data-i="' + i + '" value="' + esc(b.nomor || '') + '" placeholder="Nomor Rekening"><button type="button" class="btn btn-danger-outline btn-icon" data-del-bk="' + i + '" aria-label="Hapus">' + Ikon('trash', 14) + '</button></div>' +
+                        '<input class="input" style="grid-column:1/-1" data-bk-f="atas_nama" data-i="' + i + '" value="' + esc(b.atas_nama || '') + '" placeholder="Atas nama pemilik rekening">' +
+                      '</div>';
+                    }).join('') : '<p class="field-hint" style="margin:0">Belum ada nomor rekening ditambahkan (opsional).</p>') +
+                  '</div>' +
+                  '<button type="button" class="btn btn-primary btn-block" id="btnSimpanMetode">' + Ikon('check', 16) + '<span>Simpan Semua Metode Pembayaran</span></button>' +
+                '</div>' +
+              '</div>';
+
+            ikatTabHeader();
+            document.getElementById('inQrisMaster').addEventListener('change', function (e) {
+              var f = e.target.files[0]; if (!f) return;
+              SI.bacaFileBase64(f).then(function (r) { newQrisBase64 = r.base64; newQrisMime = r.type; hapusQrisFlag = false; renderMetodeBody(); });
+            });
+            var btnH = document.getElementById('btnHapusQrisMaster');
+            if (btnH) btnH.addEventListener('click', function () { newQrisBase64 = ''; hapusQrisFlag = true; renderMetodeBody(); });
+            document.getElementById('btnAddEw').addEventListener('click', function () { ewList.push({ nama: 'DANA', nomor: '', atas_nama: '' }); renderMetodeBody(); });
+            document.getElementById('btnAddBank').addEventListener('click', function () { bankList.push({ nama: 'Bank BSI', nomor: '', atas_nama: '' }); renderMetodeBody(); });
+            ctx.el.querySelectorAll('[data-del-ew]').forEach(function (b) { b.addEventListener('click', function () { ewList.splice(Number(b.getAttribute('data-del-ew')), 1); renderMetodeBody(); }); });
+            ctx.el.querySelectorAll('[data-del-bk]').forEach(function (b) { b.addEventListener('click', function () { bankList.splice(Number(b.getAttribute('data-del-bk')), 1); renderMetodeBody(); }); });
+            ctx.el.querySelectorAll('[data-ew-f]').forEach(function (inp) { inp.addEventListener('input', function () { ewList[Number(inp.getAttribute('data-i'))][inp.getAttribute('data-ew-f')] = inp.value; }); });
+            ctx.el.querySelectorAll('[data-bk-f]').forEach(function (inp) { inp.addEventListener('input', function () { bankList[Number(inp.getAttribute('data-i'))][inp.getAttribute('data-bk-f')] = inp.value; }); });
+            document.getElementById('btnSimpanMetode').addEventListener('click', function () {
+              var btn = this; btn.disabled = true; btn.textContent = 'Menyimpan...';
+              SI.T('bayar.metodeSimpan', {
+                qris_base64: newQrisBase64 || undefined,
+                qris_mime: newQrisMime || undefined,
+                hapus_qris: hapusQrisFlag,
+                qris_nama: document.getElementById('inQrisNama').value.trim(),
+                catatan: document.getElementById('inCatBayar').value.trim(),
+                ewallet: ewList.filter(function (x) { return x.nama && x.nomor; }),
+                bank: bankList.filter(function (x) { return x.nama && x.nomor; })
+              }).then(function () { SI.Toast.ok('QRIS Statis & Metode Pembayaran berhasil disimpan!'); SI.Router.muatUlang(); })
+                .catch(function (ex) { SI.Toast.err(ex.message); btn.disabled = false; btn.textContent = 'Simpan Semua Metode Pembayaran'; });
+            });
+          }
+
+          function ikatTabHeader() {
+            ctx.el.querySelectorAll('[data-mtab]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.modeTab = b.getAttribute('data-mtab'); SI.Router.muatUlang(); }); });
+            var bNew = document.getElementById('btnBuatTrxManual');
+            if (bNew) bNew.addEventListener('click', function () { bukaModalTrx(null); });
+          }
+
+          ctx.nanti(renderMetodeBody);
+          return;
+        }
+
+        // TAB 1: TRANSAKSI & KODE AKSES (CRUD + SPLIT REVIEW + BULK DELETE)
         var selId = ctx.st.selId || (res.items[0] && res.items[0].id) || '';
         var sel = res.items.find(function (x) { return x.id === selId; }) || res.items[0] || null;
+        var terpilihTrx = {};
 
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Verifikasi QRIS Per Anak & Terbit Kode Khusus</h1><p>Atur QRIS khusus murid, periksa bukti bayar, lalu terbitkan Kode Khusus langsung ke notifikasi murid.</p></div></div>' +
-          '<div class="tabs">' +
-            '<button type="button" class="tab-btn ' + (status === '' ? 'aktif' : '') + '" data-st="">Semua</button>' +
-            '<button type="button" class="tab-btn ' + (status === 'Menunggu_Verifikasi' ? 'aktif' : '') + '" data-st="Menunggu_Verifikasi">Menunggu Verifikasi</button>' +
-            '<button type="button" class="tab-btn ' + (status === 'Kode_Diterbitkan' ? 'aktif' : '') + '" data-st="Kode_Diterbitkan">Kode Diterbitkan</button>' +
-            '<button type="button" class="tab-btn ' + (status === 'Terbuka' ? 'aktif' : '') + '" data-st="Terbuka">Terbuka</button>' +
+          headerHtml +
+          '<div class="toolbar"><div class="toolbar-group">' +
+            '<input class="input input-search" id="cariTrx" value="' + esc(q) + '" placeholder="Cari murid, paket, atau kode akses...">' +
+            '<select class="select select-inline" id="fltStTrx">' +
+              '<option value="">Semua Status</option>' +
+              ['Menunggu_Bayar', 'Menunggu_Verifikasi', 'Kode_Diterbitkan', 'Terbuka', 'Ditolak'].map(function (st) {
+                return '<option value="' + st + '"' + (status === st ? ' selected' : '') + '>' + st.replace(/_/g, ' ') + '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px"><button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusTrxMassal" disabled>' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button></div>' +
           '</div>' +
           '<div class="grid-split">' +
             '<div>' +
-              '<div class="table-wrap"><table class="data-table"><thead><tr><th>Murid</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead><tbody>' +
+              '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:36px"><input type="checkbox" class="soal-chk" id="chkAllTrx" aria-label="Pilih semua"></th><th>Murid</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead><tbody>' +
                 (res.items.length ? res.items.map(function (t) {
                   var stCls = t.status_bayar === 'Terbuka' ? 'badge-ok' : (t.status_bayar === 'Kode_Diterbitkan' ? 'badge-info' : (t.status_bayar === 'Ditolak' ? 'badge-danger' : 'badge-warn'));
                   return '<tr data-sel-trx="' + esc(t.id) + '" style="cursor:pointer;' + (sel && sel.id === t.id ? 'background:var(--primary-soft)' : '') + '">' +
+                    '<td onclick="event.stopPropagation()"><input type="checkbox" class="soal-chk" data-chk-trx="' + esc(t.id) + '"></td>' +
                     '<td><strong>' + esc(t.nama_murid) + '</strong><div style="font-size:12px;color:var(--muted)">' + esc(t.asal_sekolah) + '</div></td>' +
                     '<td class="td-trunc">' + esc(t.nama_paket) + '</td>' +
                     '<td class="mono">' + SI.formatRupiah(t.nominal_tagihan) + '</td>' +
                     '<td><span class="badge ' + stCls + '">' + esc(t.status_bayar.replace(/_/g, ' ')) + '</span></td></tr>';
-                }).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--muted)">Belum ada transaksi.</td></tr>') +
+                }).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada transaksi.</td></tr>') +
               '</tbody></table></div>' + SI.renderPagination(res.meta, 'trx') +
             '</div>' +
             '<div>' +
               (sel ? (
                 '<div class="card">' +
-                  '<div class="card-head"><h3 class="card-title">Panel Tinjauan: ' + esc(sel.nama_murid) + '</h3><span class="badge badge-info">' + esc(sel.qris_label || sel.id) + '</span></div>' +
+                  '<div class="card-head"><h3 class="card-title">Panel Tinjauan: ' + esc(sel.nama_murid) + '</h3>' +
+                    '<div style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" id="btnEditTrx">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
+                    '<button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusTrxSatu">' + Ikon('trash', 14) + '</button></div></div>' +
                   '<div class="grid-2" style="margin-bottom:14px">' +
-                    '<div class="qris-frame"><div style="font-size:12px;font-weight:700;margin-bottom:6px">QRIS Statis Anak Ini</div>' +
-                      '<img src="' + (sel.qris_url || SI.buatQrisSvgDataUrl(sel.qris_label, sel.nominal_tagihan, sel.nama_murid)) + '" alt="QRIS Anak" style="width:140px;margin:0 auto 8px">' +
-                      '<label class="btn btn-secondary btn-sm" style="cursor:pointer">Ganti Gambar QRIS<input type="file" id="upQrisAnak" accept="image/*" style="display:none"></label>' +
+                    '<div class="qris-frame"><div style="font-size:12px;font-weight:700;margin-bottom:6px">QRIS Anak / Default</div>' +
+                      '<img src="' + (sel.qris_url || metode.qris_url || SI.buatQrisSvgDataUrl(sel.qris_label, sel.nominal_tagihan, sel.nama_murid)) + '" alt="QRIS Anak" style="width:140px;margin:0 auto 8px;border-radius:8px">' +
+                      '<label class="btn btn-secondary btn-sm" style="cursor:pointer">Ganti QRIS Anak<input type="file" id="upQrisAnak" accept="image/*" style="display:none"></label>' +
                     '</div>' +
                     '<div class="qris-frame"><div style="font-size:12px;font-weight:700;margin-bottom:6px">Bukti Transfer Murid</div>' +
                       (sel.bukti_url ? '<img src="' + esc(sel.bukti_url) + '" alt="Bukti bayar" style="max-height:155px;margin:0 auto;border-radius:8px">' : '<div style="padding:36px 8px;color:var(--muted);font-size:12.5px">Belum ada unggahan bukti</div>') +
@@ -603,15 +925,52 @@
                     '<button type="button" class="btn btn-danger-outline" id="btnTolakTrx">' + Ikon('x', 15) + '<span>Tolak</span></button>' +
                   '</div>' +
                 '</div>'
-              ) : '<div class="empty-state"><p>Pilih baris transaksi di kiri untuk meninjau.</p></div>') +
+              ) : '<div class="empty-state"><p>Pilih baris transaksi di kiri untuk meninjau, atau klik "+ Buat Transaksi / Kode".</p></div>') +
             '</div>' +
           '</div>';
 
         ctx.nanti(function () {
-          ctx.el.querySelectorAll('[data-st]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.status = b.getAttribute('data-st'); ctx.st.page = 1; SI.Router.muatUlang(); }); });
+          ctx.el.querySelectorAll('[data-mtab]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.modeTab = b.getAttribute('data-mtab'); SI.Router.muatUlang(); }); });
+          document.getElementById('btnBuatTrxManual').addEventListener('click', function () { bukaModalTrx(null); });
+          document.getElementById('cariTrx').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltStTrx').addEventListener('change', function (e) { ctx.st.status = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           ctx.el.querySelectorAll('[data-sel-trx]').forEach(function (tr) { tr.addEventListener('click', function () { ctx.st.selId = tr.getAttribute('data-sel-trx'); SI.Router.muatUlang(); }); });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+
+          function updateBulkTrx() {
+            var ids = Object.keys(terpilihTrx).filter(function (k) { return terpilihTrx[k]; });
+            var btn = document.getElementById('btnHapusTrxMassal');
+            if (btn) { btn.disabled = !ids.length; btn.innerHTML = Ikon('trash', 14) + '<span>Hapus Terpilih (' + ids.length + ')</span>'; }
+          }
+          var chkAllT = document.getElementById('chkAllTrx');
+          if (chkAllT) chkAllT.addEventListener('change', function () {
+            ctx.el.querySelectorAll('[data-chk-trx]').forEach(function (c) { c.checked = chkAllT.checked; terpilihTrx[c.getAttribute('data-chk-trx')] = chkAllT.checked; });
+            updateBulkTrx();
+          });
+          ctx.el.querySelectorAll('[data-chk-trx]').forEach(function (c) {
+            c.addEventListener('change', function () { terpilihTrx[c.getAttribute('data-chk-trx')] = c.checked; updateBulkTrx(); });
+          });
+          function hapusTrxIds(ids) {
+            SI.Modal.buka({
+              judul: 'Hapus ' + ids.length + ' Data Transaksi?',
+              html: '<p style="margin:0;color:var(--muted)">Data transaksi dan kode akses terkait akan dihapus permanen.</p>',
+              footer: '<button type="button" class="btn btn-secondary" onclick="SI.Modal.tutup()">Batal</button><button type="button" class="btn btn-danger" id="btnKonfDelTrx">Ya, Hapus</button>',
+              onReady: function () {
+                document.getElementById('btnKonfDelTrx').addEventListener('click', function () {
+                  SI.Modal.tutup();
+                  SI.T('bayar.hapus', { ids: ids }).then(function (r) { SI.Toast.ok((r.terhapus || ids.length) + ' transaksi dihapus.'); ctx.st.selId = ''; SI.Router.muatUlang(); }).catch(function (ex) { SI.Toast.err(ex.message); });
+                });
+              }
+            });
+          }
+          document.getElementById('btnHapusTrxMassal').addEventListener('click', function () {
+            var ids = Object.keys(terpilihTrx).filter(function (k) { return terpilihTrx[k]; });
+            if (ids.length) hapusTrxIds(ids);
+          });
+
           if (!sel) return;
+          document.getElementById('btnEditTrx').addEventListener('click', function () { bukaModalTrx(sel); });
+          document.getElementById('btnHapusTrxSatu').addEventListener('click', function () { hapusTrxIds([sel.id]); });
           document.getElementById('btnGenKode').addEventListener('click', function () {
             document.getElementById('inKodeTerbit').value = 'TKA-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
           });

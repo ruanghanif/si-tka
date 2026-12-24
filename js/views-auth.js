@@ -20,8 +20,8 @@
         var badge = (boot && boot.badge) || {};
         var navHtml = menu.map(function (m) {
           var b = badge[m.id] ? '<span class="nav-badge">' + badge[m.id] + '</span>' : '';
-          return '<a class="nav-item" data-nav="' + m.id + '" href="#/' + m.id + '">' +
-            Ikon(m.ikon, 18) + '<span class="nav-label">' + esc(m.label) + '</span>' + b + '</a>';
+          return '<a class="nav-item" data-nav="' + m.id + '" href="#/' + m.id + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '">' +
+            Ikon(m.ikon, 19) + '<span class="nav-label">' + esc(m.label) + '</span>' + b + '</a>';
         }).join('');
 
         var bnavItems = me.role === 'murid'
@@ -47,8 +47,11 @@
         var inisial = String(me.nama_lengkap || 'S').split(' ').slice(0, 2).map(function (x) { return x[0] || ''; }).join('').toUpperCase();
         var notifDot = (boot && boot.notif_belum) ? '<span class="bell-dot" id="bellDot">' + boot.notif_belum + '</span>' : '';
 
+        var isMini = false;
+        try { isMini = sessionStorage.getItem('sitka_sb_mini') === '1'; } catch (e) {}
+
         root.innerHTML =
-          '<div class="shell">' +
+          '<div class="shell' + (isMini ? ' sb-mini' : '') + '" id="appShell">' +
             '<div class="sb-overlay" id="sbOverlay"></div>' +
             '<aside class="sidebar" id="sidebar" aria-label="Navigasi utama">' +
               '<div class="sb-brand">' +
@@ -58,16 +61,16 @@
               '</div>' +
               '<nav class="sb-nav" id="sbNav">' + navHtml + '</nav>' +
               '<div class="sb-foot">' +
-                '<div class="sb-user"><div class="avatar">' + esc(inisial) + '</div>' +
+                '<div class="sb-user"><div class="avatar" title="' + esc(me.nama_lengkap) + '">' + esc(inisial) + '</div>' +
                   '<div class="sb-user-info"><strong>' + esc(me.nama_lengkap) + '</strong><span>' + esc(me.email || me.role) + '</span></div>' +
                 '</div>' +
-                '<button type="button" class="btn-logout" id="btnLogout">' + Ikon('log-out', 16) + '<span>Keluar Akun</span></button>' +
+                '<button type="button" class="btn-logout" id="btnLogout" title="Keluar Akun" aria-label="Keluar Akun">' + Ikon('log-out', 16) + '<span>Keluar Akun</span></button>' +
               '</div>' +
             '</aside>' +
             '<div class="main-wrap">' +
               '<header class="topbar">' +
                 '<div class="tb-left">' +
-                  '<button type="button" class="btn btn-ghost btn-icon tb-menu-btn" id="btnToggleMenu" aria-label="Buka menu">' + Ikon('menu', 20) + '</button>' +
+                  '<button type="button" class="btn btn-ghost btn-icon tb-menu-btn" id="btnToggleMenu" title="Perluas / Ringkas Sidebar" aria-label="Toggle menu navigasi">' + Ikon('menu', 20) + '</button>' +
                   '<h2 class="tb-title" id="tbTitle">' + esc(judul || 'SI-TKA') + '</h2>' +
                 '</div>' +
                 '<div class="tb-right">' +
@@ -81,10 +84,19 @@
             '<nav class="bottom-nav" aria-label="Navigasi bawah">' + bnavHtml + '</nav>' +
           '</div>';
 
+        var shellEl = document.getElementById('appShell');
         var sb = document.getElementById('sidebar');
         var ov = document.getElementById('sbOverlay');
         var tutupSb = function () { sb.classList.remove('buka'); ov.classList.remove('aktif'); };
-        document.getElementById('btnToggleMenu').addEventListener('click', function () { sb.classList.toggle('buka'); ov.classList.toggle('aktif'); });
+        document.getElementById('btnToggleMenu').addEventListener('click', function () {
+          if (window.innerWidth > 860) {
+            var mini = shellEl.classList.toggle('sb-mini');
+            try { sessionStorage.setItem('sitka_sb_mini', mini ? '1' : '0'); } catch (e) {}
+          } else {
+            sb.classList.toggle('buka');
+            ov.classList.toggle('aktif');
+          }
+        });
         ov.addEventListener('click', tutupSb);
         sb.addEventListener('click', function (e) { if (e.target.closest('a')) tutupSb(); });
         document.getElementById('btnLogout').addEventListener('click', function () {

@@ -38,16 +38,26 @@
     '</article>';
   }
 
-  // Modal Pembayaran QRIS Statis Unik Per Anak & Input Kode Khusus Pembuka Gembok
+  // Modal Pembayaran (QRIS Statis, E-Wallet, Rekening Bank) & Input Kode Khusus Pembuka Gembok
   function bukaModalPremium(paketId, paketObj) {
     SI.T('bayar.ajukan', { paket_id: paketId }).then(function (trx) {
       var me = SI.Sesi.me || {};
-      var qrisSrc = trx.qris_url || SI.buatQrisSvgDataUrl(trx.qris_label || 'QRIS-UNIK', trx.nominal_tagihan, me.nama_lengkap);
+      var metode = trx.metode_bayar || { ewallet: [], bank: [], catatan: '' };
+      var qrisSrc = trx.qris_url || metode.qris_url || SI.buatQrisSvgDataUrl(trx.qris_label || 'QRIS-UNIK', trx.nominal_tagihan, me.nama_lengkap);
       var statusBadge = trx.status_bayar === 'Kode_Diterbitkan'
         ? '<span class="badge badge-ok">Kode Khusus Siap Dipakai!</span>'
         : (trx.status_bayar === 'Menunggu_Verifikasi'
           ? '<span class="badge badge-warn">Menunggu Verifikasi Admin</span>'
-          : '<span class="badge badge-info">Menunggu Pembayaran QRIS</span>');
+          : '<span class="badge badge-info">Menunggu Pembayaran</span>');
+
+      var ewHtml = (metode.ewallet || []).map(function (w) {
+        return '<div class="pay-method-card"><div class="pay-method-info"><strong>' + esc(w.nama) + '</strong><span>' + esc(w.nomor) + ' • a.n. ' + esc(w.atas_nama || '-') + '</span></div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-salin-bayar="' + esc(w.nomor) + '">' + Ikon('copy', 13) + '<span>Salin</span></button></div>';
+      }).join('');
+      var bankHtml = (metode.bank || []).map(function (b) {
+        return '<div class="pay-method-card"><div class="pay-method-info"><strong>' + esc(b.nama) + '</strong><span>' + esc(b.nomor) + ' • a.n. ' + esc(b.atas_nama || '-') + '</span></div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-salin-bayar="' + esc(b.nomor) + '">' + Ikon('copy', 13) + '<span>Salin</span></button></div>';
+      }).join('');
 
       SI.Modal.buka({
         judul: 'Buka Gembok — ' + ((paketObj && paketObj.nama_paket) || 'Simulasi Intensif TKA'),
@@ -56,18 +66,27 @@
           '<div class="grid-2" style="margin-bottom:0">' +
             '<div>' +
               '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
-                '<strong>1. Pindai QRIS Khusus Anda</strong>' + statusBadge +
+                '<strong>1. Pilih Metode Pembayaran</strong>' + statusBadge +
               '</div>' +
-              '<div class="qris-frame">' +
-                '<img src="' + qrisSrc + '" alt="QRIS Unik Murid" style="width:210px;margin:0 auto 10px;border-radius:10px">' +
-                '<div style="font-size:13px;color:var(--muted)">Nominal Unik Murid:</div>' +
-                '<div class="mono" style="font-size:20px;font-weight:800;color:var(--primary);margin:2px 0 8px">' + SI.formatRupiah(trx.nominal_tagihan) + '</div>' +
-                '<a class="btn btn-secondary btn-sm" href="' + qrisSrc + '" download="QRIS-' + esc(trx.qris_label || trx.id) + '.svg">' + Ikon('download', 14) + '<span>Simpan Gambar QRIS</span></a>' +
+              '<div class="tabs" style="margin-bottom:10px">' +
+                '<button type="button" class="tab-btn aktif" data-pay-tab="qris">QRIS Statis</button>' +
+                (ewHtml ? '<button type="button" class="tab-btn" data-pay-tab="ewallet">E-Wallet (' + metode.ewallet.length + ')</button>' : '') +
+                (bankHtml ? '<button type="button" class="tab-btn" data-pay-tab="bank">Transfer Bank (' + metode.bank.length + ')</button>' : '') +
               '</div>' +
-              '<p class="field-hint" style="margin-top:10px">QRIS dan nominal di atas dibuat khusus untuk akun <strong>' + esc(me.nama_lengkap) + '</strong> agar Admin mudah memverifikasi.</p>' +
+              '<div id="payPaneQris">' +
+                '<div class="qris-frame">' +
+                  '<img src="' + qrisSrc + '" alt="QRIS Pembayaran" style="width:205px;margin:0 auto 10px;border-radius:10px">' +
+                  '<div style="font-size:13px;color:var(--muted)">Nominal Unik Murid:</div>' +
+                  '<div class="mono" style="font-size:20px;font-weight:800;color:var(--primary);margin:2px 0 8px">' + SI.formatRupiah(trx.nominal_tagihan) + '</div>' +
+                  '<a class="btn btn-secondary btn-sm" href="' + qrisSrc + '" download="QRIS-' + esc(trx.qris_label || trx.id) + '.png">' + Ikon('download', 14) + '<span>Simpan Gambar QRIS</span></a>' +
+                '</div>' +
+              '</div>' +
+              (ewHtml ? '<div id="payPaneEwallet" hidden><div style="margin-bottom:8px;font-size:13px;color:var(--muted)">Transfer tepat sebesar <strong class="mono" style="color:var(--primary)">' + SI.formatRupiah(trx.nominal_tagihan) + '</strong> ke salah satu E-Wallet berikut:</div>' + ewHtml + '</div>' : '') +
+              (bankHtml ? '<div id="payPaneBank" hidden><div style="margin-bottom:8px;font-size:13px;color:var(--muted)">Transfer tepat sebesar <strong class="mono" style="color:var(--primary)">' + SI.formatRupiah(trx.nominal_tagihan) + '</strong> ke rekening bank berikut:</div>' + bankHtml + '</div>' : '') +
+              '<p class="field-hint" style="margin-top:10px">' + esc(metode.catatan || ('Nominal unik dibuat khusus untuk akun ' + (me.nama_lengkap || '') + ' agar Admin mudah memverifikasi.')) + '</p>' +
             '</div>' +
             '<div>' +
-              '<strong style="display:block;margin-bottom:10px">2. Unggah Bukti Transfer QRIS</strong>' +
+              '<strong style="display:block;margin-bottom:10px">2. Unggah Bukti Pembayaran</strong>' +
               '<label class="dropzone" for="inBuktiBayar" style="display:block;margin-bottom:10px">' +
                 Ikon('upload', 22) + '<div style="margin-top:6px;font-weight:600;font-size:13.5px" id="lblBuktiNama">Pilih tangkapan layar bukti bayar (JPG/PNG)</div>' +
                 '<input type="file" id="inBuktiBayar" accept="image/*" style="display:none">' +
@@ -83,7 +102,19 @@
               '</div>' +
             '</div>' +
           '</div>',
-        onReady: function () {
+        onReady: function (body) {
+          body.querySelectorAll('[data-pay-tab]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var t = b.getAttribute('data-pay-tab');
+              body.querySelectorAll('[data-pay-tab]').forEach(function (x) { x.classList.toggle('aktif', x === b); });
+              var pq = document.getElementById('payPaneQris'); if (pq) pq.hidden = t !== 'qris';
+              var pe = document.getElementById('payPaneEwallet'); if (pe) pe.hidden = t !== 'ewallet';
+              var pb = document.getElementById('payPaneBank'); if (pb) pb.hidden = t !== 'bank';
+            });
+          });
+          body.querySelectorAll('[data-salin-bayar]').forEach(function (b) {
+            b.addEventListener('click', function () { SI.salinTeks(b.getAttribute('data-salin-bayar'), 'Nomor tujuan'); });
+          });
           var fileTerpilih = null;
           document.getElementById('inBuktiBayar').addEventListener('change', function (e) {
             fileTerpilih = e.target.files[0] || null;
@@ -103,7 +134,7 @@
           document.getElementById('btnKlaimKode').addEventListener('click', function () {
             var kode = document.getElementById('inKodeKlaim').value.trim();
             if (!kode) { SI.Toast.warn('Masukkan Kode Khusus terlebih dahulu.'); return; }
-            SI.T('bayar.klaimKode', { kode_khusus: kode, paket_id: paketId }, { sesudah: [['auth.boot', {}]] }).then(function (r) {
+            SI.T('bayar.klaimKode', { kode_khusus: kode, paket_id: paketId }, { sesudah: [['auth.boot', {}]] }).then(function () {
               SI.Toast.ok('Gembok berhasil dibuka! Paket Simulasi Intensif siap dikerjakan.');
               SI.Modal.tutup();
               window.Shell.terpasang = false;
@@ -489,6 +520,42 @@
           var durasiDetik = Math.max(60, (Number(paket.durasi_total_menit) || 60) * 60);
           var sisaDetik = Math.max(60, durasiDetik - Math.floor((Date.now() - new Date(sesi.waktu_mulai).getTime()) / 1000));
 
+          var tipeSoal = String(q.tipe_soal || 'PG').toUpperCase();
+          var labelTipe = tipeSoal === 'PGK'
+            ? '<span class="badge badge-info">Pilihan Ganda Kompleks — Pilih lebih dari satu jawaban benar</span>'
+            : (tipeSoal === 'BS'
+              ? '<span class="badge badge-warn">Benar – Salah — Tentukan Benar atau Salah untuk tiap pernyataan</span>'
+              : '<span class="badge badge-neutral">Pilihan Ganda</span>');
+
+          var opsiHtml = '';
+          if (tipeSoal === 'PGK') {
+            var terpilihArr = String(jawaban[q.id] || '').split(',').filter(Boolean);
+            opsiHtml = opsiList.map(function (k) {
+              var aktif = terpilihArr.indexOf(k) > -1;
+              return '<button type="button" class="exam-opt ' + (aktif ? 'terpilih' : '') + '" data-pgk="' + k + '" style="width:100%;text-align:left">' +
+                '<span class="exam-opt-chk">' + (aktif ? Ikon('check', 15) : '') + '</span>' +
+                '<span class="math-body" style="font-size:15px;line-height:1.5"><strong>' + k + '.</strong> ' + SI.formatMath(q['opsi_' + k.toLowerCase()]) + '</span>' +
+              '</button>';
+            }).join('');
+          } else if (tipeSoal === 'BS') {
+            var bsArr = String(jawaban[q.id] || '').split(',');
+            opsiHtml = '<div class="table-wrap"><table class="bs-table"><thead><tr><th style="width:44px">No</th><th>Pernyataan</th><th class="bs-col">Benar</th><th class="bs-col">Salah</th></tr></thead><tbody>' +
+              opsiList.map(function (k, idx) {
+                var val = (bsArr[idx] || '').trim().toUpperCase();
+                return '<tr><td class="mono" style="font-weight:700">' + (idx + 1) + '</td><td class="math-body">' + SI.formatMath(q['opsi_' + k.toLowerCase()]) + '</td>' +
+                  '<td class="bs-col"><button type="button" class="bs-choice ' + (val === 'B' ? 'aktif-b' : '') + '" data-bs-idx="' + idx + '" data-bs-val="B">Benar</button></td>' +
+                  '<td class="bs-col"><button type="button" class="bs-choice ' + (val === 'S' ? 'aktif-s' : '') + '" data-bs-idx="' + idx + '" data-bs-val="S">Salah</button></td></tr>';
+              }).join('') + '</tbody></table></div>';
+          } else {
+            opsiHtml = opsiList.map(function (k) {
+              var aktif = jawaban[q.id] === k;
+              return '<button type="button" class="exam-opt ' + (aktif ? 'terpilih' : '') + '" data-opsi="' + k + '" style="width:100%;text-align:left">' +
+                '<span class="exam-opt-key">' + k + '</span>' +
+                '<span class="math-body" style="font-size:15px;line-height:1.5">' + SI.formatMath(q['opsi_' + k.toLowerCase()]) + '</span>' +
+              '</button>';
+            }).join('');
+          }
+
           ctx.el.innerHTML =
             '<div class="exam-shell">' +
               '<header class="exam-header">' +
@@ -505,20 +572,12 @@
               '<div class="exam-body">' +
                 '<section class="exam-q-card">' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-                    '<strong style="font-size:15px">Soal Nomor ' + (qIdx + 1) + ' dari ' + soalSec.length + '</strong>' +
+                    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong style="font-size:15px">Soal Nomor ' + (qIdx + 1) + ' dari ' + soalSec.length + '</strong>' + labelTipe + '</div>' +
                     '<button type="button" class="btn btn-sm ' + (ragu[q.id] ? 'btn-accent' : 'btn-secondary') + '" id="btnRagu">' + Ikon('flag', 14) + '<span>' + (ragu[q.id] ? 'Ditandai Ragu-ragu' : 'Tandai Ragu-ragu') + '</span></button>' +
                   '</div>' +
                   '<div class="exam-q-text math-body">' + SI.formatMath(q.pertanyaan_teks) + '</div>' +
                   (q.gambar_url ? '<div style="margin-bottom:16px"><img src="' + esc(q.gambar_url) + '" alt="Ilustrasi soal" style="max-height:280px;border-radius:10px;border:1px solid var(--border);cursor:zoom-in" id="imgSoalZoom"></div>' : '') +
-                  '<div id="opsiList">' +
-                    opsiList.map(function (k) {
-                      var aktif = jawaban[q.id] === k;
-                      return '<button type="button" class="exam-opt ' + (aktif ? 'terpilih' : '') + '" data-opsi="' + k + '" style="width:100%;text-align:left">' +
-                        '<span class="exam-opt-key">' + k + '</span>' +
-                        '<span class="math-body" style="font-size:15px;line-height:1.5">' + SI.formatMath(q['opsi_' + k.toLowerCase()]) + '</span>' +
-                      '</button>';
-                    }).join('') +
-                  '</div>' +
+                  '<div id="opsiList">' + opsiHtml + '</div>' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);flex-wrap:wrap">' +
                     '<button type="button" class="btn btn-secondary" id="btnPrevQ"' + (qIdx === 0 ? ' disabled' : '') + '>' + Ikon('arrow-left', 16) + '<span>Sebelumnya</span></button>' +
                     (isLastQ
@@ -560,11 +619,36 @@
           }
 
           document.getElementById('opsiList').addEventListener('click', function (e) {
-            var btn = e.target.closest('[data-opsi]');
-            if (!btn) return;
-            jawaban[q.id] = btn.getAttribute('data-opsi');
-            autoSave();
-            gambarUjian();
+            var btnPg = e.target.closest('[data-opsi]');
+            if (btnPg) {
+              jawaban[q.id] = btnPg.getAttribute('data-opsi');
+              autoSave();
+              gambarUjian();
+              return;
+            }
+            var btnPgk = e.target.closest('[data-pgk]');
+            if (btnPgk) {
+              var k = btnPgk.getAttribute('data-pgk');
+              var arr = String(jawaban[q.id] || '').split(',').filter(Boolean);
+              var pos = arr.indexOf(k);
+              if (pos > -1) arr.splice(pos, 1); else arr.push(k);
+              arr.sort();
+              jawaban[q.id] = arr.join(',');
+              autoSave();
+              gambarUjian();
+              return;
+            }
+            var btnBs = e.target.closest('[data-bs-idx]');
+            if (btnBs) {
+              var idx = Number(btnBs.getAttribute('data-bs-idx'));
+              var val = btnBs.getAttribute('data-bs-val');
+              var cur = String(jawaban[q.id] || '').split(',');
+              while (cur.length < opsiList.length) cur.push('');
+              cur[idx] = val;
+              jawaban[q.id] = cur.slice(0, opsiList.length).join(',');
+              autoSave();
+              gambarUjian();
+            }
           });
           document.getElementById('btnRagu').addEventListener('click', function () {
             ragu[q.id] = !ragu[q.id];

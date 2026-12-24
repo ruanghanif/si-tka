@@ -12,7 +12,7 @@ window.SI = (function () {
   function aksiBaca(daftar) {
     daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; });
   }
-  aksiBaca('auth.config auth.boot murid.dashboard materi.list paket.list bayar.listMurid ujian.riwayat ujian.detail admin.dashboard soal.list soal.ringkasan bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
+  aksiBaca('auth.config auth.boot murid.dashboard materi.list paket.list bayar.listMurid bayar.metodeGet ujian.riwayat ujian.detail admin.dashboard soal.list soal.ringkasan bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s)
@@ -116,19 +116,35 @@ window.SI = (function () {
     return !u || u.indexOf('GANTI_DENGAN_ID_DEPLOY_ANDA') > -1 || CFG.USE_MOCK === true;
   }
 
-  // ---------- Top Loading Bar ----------
+  // ---------- Top Loading Bar + Animasi Loading Elegan (tunda 180ms agar cache 0ms tidak berkedip) ----------
   var _muatN = 0;
+  var _muatTimer = null;
   var Muat = {
-    mulai: function () {
+    mulai: function (label) {
       _muatN++;
       var el = document.getElementById('topProgress');
       if (el) el.classList.add('aktif');
+      if (_muatN === 1) {
+        clearTimeout(_muatTimer);
+        _muatTimer = setTimeout(function () {
+          if (_muatN > 0) {
+            var box = document.getElementById('elegantLoader');
+            var txt = document.getElementById('elLoaderTxt');
+            if (txt && label) txt.textContent = label;
+            else if (txt) txt.textContent = 'Menyinkronkan data SI-TKA...';
+            if (box) box.hidden = false;
+          }
+        }, 180);
+      }
     },
     selesai: function () {
       _muatN = Math.max(0, _muatN - 1);
       if (!_muatN) {
+        clearTimeout(_muatTimer);
         var el = document.getElementById('topProgress');
         if (el) el.classList.remove('aktif');
+        var box = document.getElementById('elegantLoader');
+        if (box) box.hidden = true;
       }
     }
   };
@@ -326,7 +342,7 @@ window.SI = (function () {
 
   // ---------- Lapisan Data SWR + Batcher + Prefetch (Turbo2 §4.2) ----------
   var Data = {
-    c: {}, inflight: {}, epoch: 0, dipakai: {}, antre: null, SEGAR: 30000,
+    c: {}, inflight: {}, epoch: 0, dipakai: {}, antre: null, SEGAR: 60000,
     kunci: function (a, p) { return a + '|' + JSON.stringify(p || {}); },
     ambil: function (a, p, o) {
       o = o || {};
