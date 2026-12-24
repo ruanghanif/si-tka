@@ -27,20 +27,20 @@
             '</div>' +
           '</div>' +
           '<div class="grid-kpi">' +
-            '<div class="kpi-card"><div class="kpi-ico">' + Ikon('users', 20) + '</div><div class="kpi-body"><div class="kpi-label">Murid Terdaftar</div><div class="kpi-val">' + (k.total_murid || 0) + '</div></div></div>' +
-            '<div class="kpi-card"><div class="kpi-ico slate">' + Ikon('file-text', 20) + '</div><div class="kpi-body"><div class="kpi-label">Total Bank Soal</div><div class="kpi-val">' + (k.total_soal || 0) + '</div></div></div>' +
-            '<div class="kpi-card"><div class="kpi-ico amber">' + Ikon('credit-card', 20) + '</div><div class="kpi-body"><div class="kpi-label">Menunggu Verifikasi</div><div class="kpi-val">' + (k.verifikasi_menunggu || 0) + '</div></div></div>' +
-            '<div class="kpi-card"><div class="kpi-ico teal">' + Ikon('unlock', 20) + '</div><div class="kpi-body"><div class="kpi-label">Premium Terbuka</div><div class="kpi-val">' + (k.premium_terbuka || 0) + '</div></div></div>' +
+            '<div class="kpi-card kpi-soft-indigo anim-card anim-d1"><div class="kpi-ico">' + Ikon('users', 20) + '</div><div class="kpi-body"><div class="kpi-label">Murid Terdaftar</div><div class="kpi-val">' + (k.total_murid || 0) + '</div></div></div>' +
+            '<div class="kpi-card kpi-soft-slate anim-card anim-d2"><div class="kpi-ico slate">' + Ikon('file-text', 20) + '</div><div class="kpi-body"><div class="kpi-label">Total Bank Soal</div><div class="kpi-val">' + (k.total_soal || 0) + '</div></div></div>' +
+            '<div class="kpi-card kpi-soft-amber anim-card anim-d3"><div class="kpi-ico amber">' + Ikon('credit-card', 20) + '</div><div class="kpi-body"><div class="kpi-label">Menunggu Verifikasi</div><div class="kpi-val">' + (k.verifikasi_menunggu || 0) + '</div></div></div>' +
+            '<div class="kpi-card kpi-soft-teal anim-card anim-d4"><div class="kpi-ico teal">' + Ikon('unlock', 20) + '</div><div class="kpi-body"><div class="kpi-label">Premium Terbuka</div><div class="kpi-val">' + (k.premium_terbuka || 0) + '</div></div></div>' +
           '</div>' +
           '<div class="grid-charts">' +
-            '<div class="card"><div class="card-head"><h3 class="card-title">Tren Rata-Rata Nilai Murid</h3><span class="badge badge-info">Global: ' + (k.rata_skor_global || 0) + '</span></div>' +
+            '<div class="card card-soft-head anim-card anim-d4"><div class="card-head"><h3 class="card-title">Tren Rata-Rata Nilai Murid</h3><span class="badge badge-info">Global: ' + (k.rata_skor_global || 0) + '</span></div>' +
               SI.Charts.line((d.grafik_harian || []).map(function (x) { return { label: x.label, val: x.rata }; })) +
             '</div>' +
-            '<div class="card"><div class="card-head"><h3 class="card-title">Rata-Rata Per Mata Pelajaran</h3><span class="badge badge-ok">Skor %</span></div>' +
+            '<div class="card card-soft-head anim-card anim-d5"><div class="card-head"><h3 class="card-title">Rata-Rata Per Mata Pelajaran</h3><span class="badge badge-ok">Skor %</span></div>' +
               SI.Charts.bar((d.grafik_mapel || []).map(function (x) { return { label: x.label, val: x.skor }; }), { maxY: 100, suffix: '%' }) +
             '</div>' +
           '</div>' +
-          '<div class="card"><div class="card-head"><h3 class="card-title">Antrean Verifikasi Pembayaran QRIS</h3><a href="#/admin-bayar" class="btn btn-secondary btn-sm">Lihat Semua</a></div>' +
+          '<div class="card card-soft-head anim-card anim-d5"><div class="card-head"><h3 class="card-title">Antrean Verifikasi Pembayaran QRIS</h3><a href="#/admin-bayar" class="btn btn-secondary btn-sm">Lihat Semua</a></div>' +
             ((d.antrean_bayar || []).length
               ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Murid</th><th>Paket</th><th>Nominal Unik</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
                   d.antrean_bayar.map(function (t) {
@@ -52,151 +52,410 @@
     }
   });
 
-  // ---------- 2. BANK SOAL & IMPOR TEMPLATE WORD (.docx) / GOOGLE DOCS ----------
+  // ---------- 2. BANK SOAL (CARD RINGKAS & ELEGAN) & IMPOR WORD / GOOGLE DOCS ----------
   SI.Router.daftar('admin-soal', {
     judul: 'Bank Soal & Impor Word/Docs',
     role: 'admin',
-    kerangka: 'tabel',
-    muat: function () { return [['soal.list', { page: 1, perPage: 10 }], ['paket.list', { page: 1, perPage: 50 }]]; },
+    muat: function () { return [['soal.ringkasan', { page: 1, perPage: 9 }], ['paket.list', { page: 1, perPage: 50 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, q = ctx.st.q || '', paketId = ctx.st.paket_id || '';
+      var paketsPromise = SI.Q('paket.list', { page: 1, perPage: 50 });
+
+      // Helper bersama: Modal Tambah / Edit Soal lengkap dengan Toolbar Simbol Matematika & Pratinjau Rumus
+      function bukaModalFormSoal(pakets, soalEdit, defaultPaketId) {
+        var s = soalEdit || {
+          id: '', paket_id: defaultPaketId || (pakets[0] && pakets[0].id) || '',
+          section_nama: 'Bagian 1 — Penalaran Numerasi', pertanyaan_teks: '',
+          opsi_a: '', opsi_b: '', opsi_c: '', opsi_d: '', opsi_e: '',
+          kunci_jawaban: 'A', tingkat_kesulitan: 'Sedang', pembahasan: ''
+        };
+        var simbolList = [
+          { lbl: '×', val: '×' }, { lbl: '÷', val: '÷' }, { lbl: '±', val: '±' },
+          { lbl: '≤', val: '≤' }, { lbl: '≥', val: '≥' }, { lbl: '≠', val: '≠' },
+          { lbl: '≈', val: '≈' }, { lbl: '√', val: '√' }, { lbl: 'π', val: 'π' },
+          { lbl: '°', val: '°' }, { lbl: '²', val: '²' }, { lbl: '³', val: '³' },
+          { lbl: '∠', val: '∠' }, { lbl: '△', val: '△' }, { lbl: '⊥', val: '⊥' },
+          { lbl: 'Pecahan', val: '$\\frac{a}{b}$' }, { lbl: 'Akar', val: '$\\sqrt{x}$' },
+          { lbl: 'Pangkat', val: '$x^{2}$' }
+        ];
+
+        SI.Modal.buka({
+          judul: s.id ? 'Edit Butir Soal #' + (s.nomor_urut || '') : 'Tambah Butir Soal Baru',
+          besar: true,
+          html:
+            '<form id="formSoal">' +
+              '<div class="form-row-2">' +
+                '<div class="field"><label>Paket Tujuan</label><select class="select" id="slPaket">' +
+                  pakets.map(function (pk) { return '<option value="' + esc(pk.id) + '"' + (s.paket_id === pk.id ? ' selected' : '') + '>' + esc(pk.nama_paket) + '</option>'; }).join('') +
+                '</select></div>' +
+                '<div class="field"><label>Nama Section / Bagian</label><input class="input" id="slSec" value="' + esc(s.section_nama) + '"></div>' +
+              '</div>' +
+              '<div class="field"><label>Sisip Simbol & Rumus Matematika Cepat (klik untuk menyisipkan ke kolom aktif)</label>' +
+                '<div class="math-toolbar" id="mathToolbar">' +
+                  simbolList.map(function (it) { return '<button type="button" class="math-sym-btn" data-sym="' + esc(it.val) + '">' + esc(it.lbl) + '</button>'; }).join('') +
+                '</div>' +
+                '<label for="slTanya">Pertanyaan (mendukung simbol Unicode & LaTeX seperti <code>$\\frac{3}{4}$</code>, <code>$\\sqrt{16}$</code>, <code>x^2</code>)</label>' +
+                '<textarea class="textarea" id="slTanya" required placeholder="Tulis naskah soal...">' + esc(s.pertanyaan_teks) + '</textarea>' +
+                '<div class="math-preview-box math-body" id="slPrevBox"><strong>Pratinjau Rumus:</strong> <span id="slPrevTxt">' + SI.formatMath(s.pertanyaan_teks || 'Pratinjau soal & simbol matematika tampil otomatis di sini...') + '</span></div>' +
+              '</div>' +
+              '<div class="form-row-2">' +
+                '<div class="field"><label>Opsi A</label><input class="input" id="slA" value="' + esc(s.opsi_a) + '" required></div>' +
+                '<div class="field"><label>Opsi B</label><input class="input" id="slB" value="' + esc(s.opsi_b) + '" required></div>' +
+                '<div class="field"><label>Opsi C</label><input class="input" id="slC" value="' + esc(s.opsi_c) + '" required></div>' +
+                '<div class="field"><label>Opsi D</label><input class="input" id="slD" value="' + esc(s.opsi_d) + '" required></div>' +
+              '</div>' +
+              '<div class="form-row-2">' +
+                '<div class="field"><label>Opsi E (Opsional)</label><input class="input" id="slE" value="' + esc(s.opsi_e || '') + '" placeholder="Kosongkan jika 4 opsi (A-D)"></div>' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Kunci</label><select class="select" id="slKunci">' + ['A', 'B', 'C', 'D', 'E'].map(function (k) { return '<option' + (s.kunci_jawaban === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
+                  '<div class="field"><label>Kesulitan</label><select class="select" id="slDiff">' + ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option' + (s.tingkat_kesulitan === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="field"><label>Pembahasan</label><textarea class="textarea" id="slBahas" placeholder="Penjelasan langkah penyelesaian...">' + esc(s.pembahasan) + '</textarea></div>' +
+              '<div style="display:flex;justify-content:flex-end;gap:8px">' +
+                '<button type="button" class="btn btn-secondary" onclick="SI.Modal.tutup()">Batal</button>' +
+                '<button type="submit" class="btn btn-primary">' + (s.id ? 'Simpan Perubahan' : 'Simpan Soal') + '</button>' +
+              '</div>' +
+            '</form>',
+          onReady: function () {
+            var activeInp = document.getElementById('slTanya');
+            ['slTanya', 'slA', 'slB', 'slC', 'slD', 'slE', 'slBahas'].forEach(function (fid) {
+              var el = document.getElementById(fid);
+              if (el) el.addEventListener('focus', function () { activeInp = el; });
+            });
+            document.getElementById('slTanya').addEventListener('input', function (e) {
+              document.getElementById('slPrevTxt').innerHTML = SI.formatMath(e.target.value || 'Pratinjau soal & simbol matematika tampil otomatis di sini...');
+            });
+            document.getElementById('mathToolbar').addEventListener('click', function (e) {
+              var btn = e.target.closest('[data-sym]');
+              if (!btn || !activeInp) return;
+              var sym = btn.getAttribute('data-sym');
+              var start = activeInp.selectionStart || activeInp.value.length;
+              var end = activeInp.selectionEnd || activeInp.value.length;
+              activeInp.value = activeInp.value.slice(0, start) + sym + activeInp.value.slice(end);
+              activeInp.focus();
+              activeInp.setSelectionRange(start + sym.length, start + sym.length);
+              if (activeInp.id === 'slTanya') {
+                document.getElementById('slPrevTxt').innerHTML = SI.formatMath(activeInp.value);
+              }
+            });
+            document.getElementById('formSoal').addEventListener('submit', function (e) {
+              e.preventDefault();
+              SI.T('soal.simpan', {
+                id: s.id || '',
+                paket_id: document.getElementById('slPaket').value,
+                section_nama: document.getElementById('slSec').value,
+                pertanyaan_teks: document.getElementById('slTanya').value,
+                opsi_a: document.getElementById('slA').value,
+                opsi_b: document.getElementById('slB').value,
+                opsi_c: document.getElementById('slC').value,
+                opsi_d: document.getElementById('slD').value,
+                opsi_e: document.getElementById('slE').value,
+                kunci_jawaban: document.getElementById('slKunci').value,
+                tingkat_kesulitan: document.getElementById('slDiff').value,
+                pembahasan: document.getElementById('slBahas').value
+              }).then(function () {
+                SI.Toast.ok(s.id ? 'Soal berhasil diperbarui.' : 'Soal baru berhasil disimpan.');
+                SI.Modal.tutup();
+                SI.Router.muatUlang();
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+          }
+        });
+      }
+
+      // Helper bersama: Modal Impor Template Word (.docx) / Google Docs
+      function bukaModalImporDocs(pakets, defaultPaketId) {
+        var contohTpl = '[SECTION] Bagian 1 — Penalaran Numerasi\n[SOAL] Hasil dari $\\frac{3}{4} + \\frac{1}{2} \\times \\sqrt{16}$ adalah...\n[A] $\\frac{7}{4}$\n[B] $\\frac{11}{4}$\n[C] $\\frac{13}{4}$\n[D] $\\frac{15}{4}$\n[KUNCI] B\n[PEMBAHASAN] $\\sqrt{16} = 4$, lalu $\\frac{1}{2} \\times 4 = 2$, sehingga $\\frac{3}{4} + 2 = \\frac{11}{4}$.\n[TINGKAT] Sedang\n';
+        SI.Modal.buka({
+          judul: 'Impor Soal Massal dari Template Word (.docx) / Google Docs',
+          besar: true,
+          html:
+            '<div class="card" style="background:var(--primary-soft);border-color:#BFDBFE;margin-bottom:14px;padding:14px">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+                '<div><strong>Langkah 1: Gunakan Format Template Standar</strong><div style="font-size:12.5px;color:var(--muted)">Tag wajib: <code>[SECTION]</code> <code>[SOAL]</code> <code>[A]-[E]</code> <code>[KUNCI]</code> <code>[PEMBAHASAN]</code>. Mendukung simbol matematika (Unicode, Equation Docs, & LaTeX) serta ekstraksi gambar otomatis ke Drive.</div></div>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="btnUnduhTplWord">' + Ikon('download', 14) + '<span>Unduh Template (.doc)</span></button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="field"><label>Paket Tujuan Impor</label><select class="select" id="impPaket">' +
+              pakets.map(function (pk) { return '<option value="' + esc(pk.id) + '"' + (defaultPaketId === pk.id ? ' selected' : '') + '>' + esc(pk.nama_paket) + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="grid-2" style="margin-bottom:12px">' +
+              '<div class="field"><label>Opsi A: Unggah File Word (.docx)</label><input type="file" class="input" id="impFileDocx" accept=".docx"></div>' +
+              '<div class="field"><label>Opsi B: Tempel URL / ID Google Docs</label><input class="input" id="impDocsUrl" placeholder="https://docs.google.com/document/d/.../edit"></div>' +
+            '</div>' +
+            '<div class="field"><label>Opsi C: Atau Tempel Teks Template Langsung (Pratinjau Cepat)</label><textarea class="textarea mono" id="impTeks" style="font-size:12.5px">' + esc(contohTpl) + '</textarea></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' +
+              '<button type="button" class="btn btn-secondary" id="btnPratinjauImpor">' + Ikon('eye', 15) + '<span>Pindai & Pratinjau Soal</span></button>' +
+              '<button type="button" class="btn btn-primary" id="btnSimpanImpor">' + Ikon('check', 15) + '<span>Simpan Semua ke Bank Soal</span></button>' +
+            '</div>' +
+            '<div id="hasilPratinjau"></div>',
+          onReady: function () {
+            document.getElementById('btnUnduhTplWord').addEventListener('click', function () {
+              var htmlDoc = '<html><meta charset="utf-8"><body><pre style="font-family:Calibri,sans-serif;font-size:11pt">' + contohTpl + '</pre></body></html>';
+              var blob = new Blob([htmlDoc], { type: 'application/msword' });
+              var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Template-Impor-Soal-SI-TKA.doc';
+              document.body.appendChild(a); a.click(); a.remove();
+              SI.Toast.ok('Template Word berhasil diunduh.');
+            });
+            function kirimImpor(simpan) {
+              var f = document.getElementById('impFileDocx').files[0];
+              var url = document.getElementById('impDocsUrl').value.trim();
+              var teks = document.getElementById('impTeks').value.trim();
+              var pid = document.getElementById('impPaket').value;
+              var pPayload = f ? SI.bacaFileBase64(f).then(function (r) { return { paket_id: pid, docx_base64: r.base64, docx_nama: r.name, simpan: simpan }; })
+                : Promise.resolve(url ? { paket_id: pid, docs_url: url, simpan: simpan } : { paket_id: pid, teks_template: teks, simpan: simpan });
+
+              pPayload.then(function (pl) { return SI.T('soal.imporDocs', pl); }).then(function (r) {
+                if (r.mode === 'pratinjau') {
+                  document.getElementById('hasilPratinjau').innerHTML =
+                    '<div class="badge badge-ok" style="margin-bottom:8px">Berhasil memindai ' + r.total + ' butir soal</div>' +
+                    '<div class="table-wrap"><table class="data-table"><thead><tr><th>Bagian</th><th>Pertanyaan (Render Rumus)</th><th>Kunci</th><th>Status</th></tr></thead><tbody>' +
+                    r.items.map(function (it) {
+                      return '<tr><td>' + esc(it.section_nama) + '</td><td class="math-body">' + SI.formatMath(it.pertanyaan_teks) + '</td><td><span class="badge badge-ok">' + esc(it.kunci_jawaban) + '</span></td><td><span class="badge badge-info">Valid</span></td></tr>';
+                    }).join('') + '</tbody></table></div>';
+                } else {
+                  SI.Toast.ok(r.total + ' soal berhasil diimpor ke Bank Soal!');
+                  SI.Modal.tutup();
+                  SI.Router.muatUlang();
+                }
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            }
+            document.getElementById('btnPratinjauImpor').addEventListener('click', function () { kirimImpor(false); });
+            document.getElementById('btnSimpanImpor').addEventListener('click', function () { kirimImpor(true); });
+          }
+        });
+      }
+
+      // MODE B: DETAIL KELOLA BANK SOAL (saat sebuah Card Bank Soal diklik)
+      if (ctx.st.paketAktif) {
+        var pidAktif = ctx.st.paketAktif;
+        var pgDet = ctx.st.pgDet || 1;
+        var qDet = ctx.st.qDet || '';
+        var diffDet = ctx.st.diffDet || '';
+        return Promise.all([
+          SI.Q('soal.list', { page: pgDet, perPage: 10, paket_id: pidAktif, q: qDet, tingkat_kesulitan: diffDet }),
+          paketsPromise
+        ]).then(function (res) {
+          if (ctx.basi()) return;
+          var soals = res[0], pakets = res[1].items || [];
+          var pkObj = pakets.find(function (x) { return x.id === pidAktif; }) || { id: pidAktif, nama_paket: pidAktif, mata_pelajaran: '' };
+          var terpilih = {};
+
+          ctx.el.innerHTML =
+            '<div class="page-head">' +
+              '<div>' +
+                '<div style="margin-bottom:6px"><button type="button" class="btn btn-secondary btn-sm" id="btnKembaliBank">' + Ikon('arrow-left', 15) + '<span>Kembali ke Daftar Card Bank Soal</span></button></div>' +
+                '<h1>' + esc(pkObj.nama_paket) + '</h1>' +
+                '<p>' + esc(pkObj.mata_pelajaran) + ' • Total <strong>' + (soals.meta ? soals.meta.total : 0) + '</strong> butir soal</p>' +
+              '</div>' +
+              '<div class="page-actions">' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="btnTambahSoalDet">' + Ikon('plus', 15) + '<span>Tambah Soal</span></button>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="btnImporDocsDet">' + Ikon('upload', 15) + '<span>Impor Word/Docs</span></button>' +
+                '<button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusSemua"' + (!(soals.meta && soals.meta.total) ? ' disabled' : '') + '>' + Ikon('trash', 15) + '<span>Hapus Semua Soal</span></button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="toolbar"><div class="toolbar-group">' +
+              '<input class="input input-search" id="cariSoalDet" value="' + esc(qDet) + '" placeholder="Cari soal atau bagian dalam paket ini...">' +
+              '<select class="select select-inline" id="fltDiffDet">' +
+                '<option value="">Semua Kesulitan</option>' +
+                ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option value="' + d + '"' + (diffDet === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') +
+              '</select>' +
+            '</div></div>' +
+            (soals.items.length ? (
+              '<div class="bulk-bar">' +
+                '<label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer">' +
+                  '<input type="checkbox" class="soal-chk" id="chkPilihSemua" style="margin:0"> <span>Pilih semua di halaman ini (' + soals.items.length + ')</span>' +
+                '</label>' +
+                '<div style="display:flex;align-items:center;gap:8px">' +
+                  '<span class="badge badge-info" id="lblTerpilih">0 dipilih</span>' +
+                  '<button type="button" class="btn btn-danger btn-sm" id="btnHapusTerpilih" disabled>' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button>' +
+                '</div>' +
+              '</div>' +
+              soals.items.map(function (s) {
+                var opsiRingkas = ['A', 'B', 'C', 'D', 'E'].filter(function (k) { return !!s['opsi_' + k.toLowerCase()]; }).map(function (k) {
+                  var isKey = String(s.kunci_jawaban).toUpperCase() === k;
+                  return '<div style="padding:6px 10px;border-radius:7px;font-size:13px;border:1px solid ' + (isKey ? '#99F6E4' : 'var(--border)') + ';background:' + (isKey ? '#F0FDFA' : 'var(--bg)') + '">' +
+                    '<strong>' + k + '.</strong> <span class="math-body">' + SI.formatMath(s['opsi_' + k.toLowerCase()]) + '</span></div>';
+                }).join('');
+                return '<div class="soal-item-card" data-soal-wrap="' + esc(s.id) + '">' +
+                  '<input type="checkbox" class="soal-chk" data-chk-soal="' + esc(s.id) + '" aria-label="Pilih soal ' + s.nomor_urut + '">' +
+                  '<div style="min-width:0">' +
+                    '<div class="card-head" style="margin-bottom:8px;flex-wrap:wrap">' +
+                      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+                        '<span class="badge badge-info">No. ' + s.nomor_urut + '</span>' +
+                        '<span class="badge badge-neutral">' + esc(s.section_nama) + '</span>' +
+                        '<span class="badge badge-warn">' + esc(s.tingkat_kesulitan || 'Sedang') + '</span>' +
+                        '<span class="badge badge-ok">Kunci: ' + esc(s.kunci_jawaban) + '</span>' +
+                      '</div>' +
+                      '<div style="display:flex;gap:6px">' +
+                        '<button type="button" class="btn btn-secondary btn-sm" data-edit-soal="' + esc(s.id) + '">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
+                        '<button type="button" class="btn btn-danger-outline btn-sm" data-hapus-soal="' + esc(s.id) + '">' + Ikon('trash', 14) + '<span>Hapus</span></button>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div class="math-body" style="font-size:15px;line-height:1.65;margin-bottom:10px;white-space:pre-line">' + SI.formatMath(s.pertanyaan_teks) + '</div>' +
+                    '<div class="form-row-2" style="gap:8px;margin-bottom:10px">' + opsiRingkas + '</div>' +
+                    (s.pembahasan ? '<div class="math-body" style="font-size:13px;color:var(--muted);background:var(--bg);padding:8px 10px;border-radius:7px"><strong>Pembahasan:</strong> ' + SI.formatMath(s.pembahasan) + '</div>' : '') +
+                  '</div>' +
+                '</div>';
+              }).join('') + SI.renderPagination(soals.meta, 'soaldet')
+            ) : '<div class="empty-state"><div class="empty-ico">' + Ikon('file-text', 24) + '</div><h3>Belum Ada Soal di Paket Ini</h3><p>Tambahkan soal satuan atau impor massal dari Word/Google Docs.</p></div>');
+
+          ctx.nanti(function () {
+            document.getElementById('btnKembaliBank').addEventListener('click', function () {
+              ctx.st.paketAktif = ''; ctx.st.pgDet = 1; ctx.st.qDet = ''; ctx.st.diffDet = '';
+              SI.Router.muatUlang();
+            });
+            document.getElementById('btnTambahSoalDet').addEventListener('click', function () { bukaModalFormSoal(pakets, null, pidAktif); });
+            document.getElementById('btnImporDocsDet').addEventListener('click', function () { bukaModalImporDocs(pakets, pidAktif); });
+            document.getElementById('cariSoalDet').addEventListener('input', SI.debounce(function (e) { ctx.st.qDet = e.target.value; ctx.st.pgDet = 1; SI.Router.muatUlang(); }, 300));
+            document.getElementById('fltDiffDet').addEventListener('change', function (e) { ctx.st.diffDet = e.target.value; ctx.st.pgDet = 1; SI.Router.muatUlang(); });
+            ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.pgDet = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+
+            function perbaruiBulk() {
+              var ids = Object.keys(terpilih).filter(function (k) { return terpilih[k]; });
+              var lbl = document.getElementById('lblTerpilih'), btn = document.getElementById('btnHapusTerpilih');
+              if (lbl) lbl.textContent = ids.length + ' dipilih';
+              if (btn) { btn.disabled = !ids.length; btn.innerHTML = Ikon('trash', 14) + '<span>Hapus Terpilih (' + ids.length + ')</span>'; }
+            }
+
+            var chkAll = document.getElementById('chkPilihSemua');
+            if (chkAll) {
+              chkAll.addEventListener('change', function () {
+                var on = chkAll.checked;
+                ctx.el.querySelectorAll('[data-chk-soal]').forEach(function (c) {
+                  c.checked = on;
+                  var sid = c.getAttribute('data-chk-soal');
+                  terpilih[sid] = on;
+                  var wrap = ctx.el.querySelector('[data-soal-wrap="' + sid + '"]');
+                  if (wrap) wrap.classList.toggle('dipilih', on);
+                });
+                perbaruiBulk();
+              });
+            }
+            ctx.el.querySelectorAll('[data-chk-soal]').forEach(function (c) {
+              c.addEventListener('change', function () {
+                var sid = c.getAttribute('data-chk-soal');
+                terpilih[sid] = c.checked;
+                var wrap = ctx.el.querySelector('[data-soal-wrap="' + sid + '"]');
+                if (wrap) wrap.classList.toggle('dipilih', c.checked);
+                perbaruiBulk();
+              });
+            });
+
+            ctx.el.querySelectorAll('[data-edit-soal]').forEach(function (b) {
+              b.addEventListener('click', function () {
+                var obj = soals.items.find(function (x) { return x.id === b.getAttribute('data-edit-soal'); });
+                if (obj) bukaModalFormSoal(pakets, obj, pidAktif);
+              });
+            });
+
+            function konfirmasiHapus(judul, pesan, onConfirm) {
+              SI.Modal.buka({
+                judul: judul,
+                html: '<p style="margin:0;color:var(--muted)">' + esc(pesan) + '</p>',
+                footer: '<button type="button" class="btn btn-secondary" onclick="SI.Modal.tutup()">Batal</button><button type="button" class="btn btn-danger" id="btnKonfDel">' + Ikon('trash', 14) + '<span>Ya, Hapus Permanen</span></button>',
+                onReady: function () { document.getElementById('btnKonfDel').addEventListener('click', function () { SI.Modal.tutup(); onConfirm(); }); }
+              });
+            }
+
+            ctx.el.querySelectorAll('[data-hapus-soal]').forEach(function (b) {
+              b.addEventListener('click', function () {
+                var sid = b.getAttribute('data-hapus-soal');
+                konfirmasiHapus('Hapus Butir Soal?', 'Soal ini akan dihapus permanen dari Bank Soal.', function () {
+                  SI.T('soal.hapus', { ids: [sid] }).then(function () { SI.Toast.ok('Soal berhasil dihapus.'); SI.Router.muatUlang(); }).catch(function (ex) { SI.Toast.err(ex.message); });
+                });
+              });
+            });
+
+            var btnBulkDel = document.getElementById('btnHapusTerpilih');
+            if (btnBulkDel) {
+              btnBulkDel.addEventListener('click', function () {
+                var ids = Object.keys(terpilih).filter(function (k) { return terpilih[k]; });
+                if (!ids.length) return;
+                konfirmasiHapus('Hapus ' + ids.length + ' Soal Terpilih?', 'Sebanyak ' + ids.length + ' soal yang dicentang akan dihapus permanen.', function () {
+                  SI.T('soal.hapus', { ids: ids }).then(function (r) { SI.Toast.ok((r.terhapus || ids.length) + ' soal berhasil dihapus.'); SI.Router.muatUlang(); }).catch(function (ex) { SI.Toast.err(ex.message); });
+                });
+              });
+            }
+
+            document.getElementById('btnHapusSemua').addEventListener('click', function () {
+              konfirmasiHapus('Hapus SEMUA Soal di Paket Ini?', 'Seluruh butir soal pada paket "' + pkObj.nama_paket + '" akan dihapus permanen dan tidak bisa dikembalikan.', function () {
+                SI.T('soal.hapusPaket', { paket_id: pidAktif }).then(function (r) { SI.Toast.ok('Seluruh ' + (r.terhapus || 0) + ' soal di paket ini telah dihapus.'); SI.Router.muatUlang(); }).catch(function (ex) { SI.Toast.err(ex.message); });
+              });
+            });
+          });
+        });
+      }
+
+      // MODE A: GRID CARD BANK SOAL RINGKAS & ELEGAN (Tampilan Utama)
+      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', diff = ctx.st.diff || '';
       return Promise.all([
-        SI.Q('soal.list', { page: page, perPage: 10, q: q, paket_id: paketId }),
-        SI.Q('paket.list', { page: 1, perPage: 50 })
+        SI.Q('soal.ringkasan', { page: page, perPage: 9, q: q, tipe: tipe, tingkat_kesulitan: diff }),
+        paketsPromise
       ]).then(function (res) {
         if (ctx.basi()) return;
-        var soals = res[0], pakets = res[1].items || [];
+        var ringkasan = res[0], pakets = res[1].items || [];
 
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Bank Soal & Impor Template Word / Google Docs</h1><p>Kelola soal manual atau impor puluhan soal beserta gambar sekaligus dari template Word (.docx) & Google Docs.</p></div>' +
+          '<div class="page-head"><div><h1>Bank Soal & Impor Template Word / Google Docs</h1><p>Pilih kartu paket bank soal di bawah untuk melihat, mengedit, atau menghapus soal secara satuan maupun massal.</p></div>' +
             '<div class="page-actions">' +
               '<button type="button" class="btn btn-secondary btn-sm" id="btnTambahSoal">' + Ikon('plus', 15) + '<span>Tambah Satuan</span></button>' +
               '<button type="button" class="btn btn-primary btn-sm" id="btnImporDocs">' + Ikon('upload', 15) + '<span>Impor Template Word / Docs</span></button>' +
             '</div>' +
           '</div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
-            '<input class="input input-search" id="cariSoal" value="' + esc(q) + '" placeholder="Cari teks pertanyaan atau section...">' +
-            '<select class="select select-inline" id="fltPaketSoal"><option value="">Semua Paket</option>' +
-              pakets.map(function (pk) { return '<option value="' + esc(pk.id) + '"' + (paketId === pk.id ? ' selected' : '') + '>' + esc(pk.nama_paket) + '</option>'; }).join('') +
+            '<input class="input input-search" id="cariBank" value="' + esc(q) + '" placeholder="Filter nama paket, mapel, atau isi soal...">' +
+            '<select class="select select-inline" id="fltTipeBank">' +
+              '<option value="">Semua Akses</option>' +
+              '<option value="Gratis"' + (tipe === 'Gratis' ? ' selected' : '') + '>Gratis</option>' +
+              '<option value="Premium"' + (tipe === 'Premium' ? ' selected' : '') + '>Premium</option>' +
+            '</select>' +
+            '<select class="select select-inline" id="fltDiffBank">' +
+              '<option value="">Semua Kesulitan</option>' +
+              ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option value="' + d + '"' + (diff === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') +
             '</select>' +
           '</div></div>' +
-          '<div class="table-wrap"><table class="data-table"><thead><tr><th>No</th><th>Paket & Bagian</th><th>Pertanyaan</th><th>Kunci</th><th>Sumber</th></tr></thead><tbody>' +
-            (soals.items.length ? soals.items.map(function (s) {
-              return '<tr><td class="mono">' + s.nomor_urut + '</td><td class="td-trunc"><strong>' + esc(s.nama_paket) + '</strong><div style="font-size:12px;color:var(--muted)">' + esc(s.section_nama) + '</div></td>' +
-                '<td class="td-trunc" style="max-width:340px">' + esc(s.pertanyaan_teks) + '</td>' +
-                '<td><span class="badge badge-ok">' + esc(s.kunci_jawaban) + '</span></td>' +
-                '<td><span class="badge ' + (s.sumber_impor === 'Word_Docs' ? 'badge-info' : 'badge-neutral') + '">' + esc(s.sumber_impor || 'Manual') + '</span></td></tr>';
-            }).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada soal pada filter ini.</td></tr>') +
-          '</tbody></table></div>' + SI.renderPagination(soals.meta, 'soal');
+          (ringkasan.items.length
+            ? '<div class="grid-cards">' + ringkasan.items.map(function (c, idx) {
+                var isPrem = c.tipe_akses === 'Premium';
+                return '<article class="bank-card anim-card anim-d' + ((idx % 4) + 1) + (isPrem ? ' premium' : '') + '" data-buka-bank="' + esc(c.paket_id) + '" tabindex="0" role="button" aria-label="Kelola bank soal ' + esc(c.nama_paket) + '">' +
+                  '<div class="card-head" style="margin-bottom:0"><h3 class="card-title" title="' + esc(c.nama_paket) + '">' + esc(c.nama_paket) + '</h3>' +
+                    '<span class="badge ' + (isPrem ? 'badge-premium' : 'badge-free') + '">' + esc(c.tipe_akses) + '</span></div>' +
+                  '<div class="meta-chip" style="align-self:flex-start">' + Ikon('book-open', 13) + '<span>' + esc(c.mata_pelajaran) + '</span></div>' +
+                  '<div class="bank-card-count">' +
+                    '<div><div class="bank-card-num">' + c.jumlah_soal + '</div><div style="font-size:12px;color:var(--muted)">Butir Soal' + (q || diff ? (' (' + c.jumlah_cocok + ' cocok)') : '') + '</div></div>' +
+                    '<div style="text-align:right;font-size:12px;color:var(--muted)"><div>' + c.jumlah_section + ' Bagian</div><div>Jeda ' + (c.jeda_transisi_menit || 60) + ' mnt</div></div>' +
+                  '</div>' +
+                  '<div class="bank-card-pills">' +
+                    '<span class="meta-chip">Mudah: ' + c.mudah + '</span>' +
+                    '<span class="meta-chip">Sedang: ' + c.sedang + '</span>' +
+                    '<span class="meta-chip">Sulit: ' + c.sulit + '</span>' +
+                  '</div>' +
+                  '<div class="card-foot" style="margin-top:auto">' +
+                    '<span class="field-hint">' + (c.sumber_docs ? (c.sumber_docs + ' impor Word/Docs') : 'Input manual') + '</span>' +
+                    '<span style="font-size:13px;font-weight:700;color:var(--primary);display:inline-flex;align-items:center;gap:4px;white-space:nowrap">Kelola Soal ' + Ikon('arrow-right', 14) + '</span>' +
+                  '</div>' +
+                '</article>';
+              }).join('') + '</div>' + SI.renderPagination(ringkasan.meta, 'bank')
+            : '<div class="empty-state"><div class="empty-ico">' + Ikon('file-text', 24) + '</div><h3>Bank Soal Tidak Ditemukan</h3><p>Ubah kata kunci atau filter pencarian Anda.</p></div>');
 
         ctx.nanti(function () {
-          document.getElementById('cariSoal').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
-          document.getElementById('fltPaketSoal').addEventListener('change', function (e) { ctx.st.paket_id = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          document.getElementById('btnTambahSoal').addEventListener('click', function () { bukaModalFormSoal(pakets, null, ''); });
+          document.getElementById('btnImporDocs').addEventListener('click', function () { bukaModalImporDocs(pakets, ''); });
+          document.getElementById('cariBank').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltTipeBank').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          document.getElementById('fltDiffBank').addEventListener('change', function (e) { ctx.st.diff = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
-
-          // Modal Tambah Soal Satuan
-          document.getElementById('btnTambahSoal').addEventListener('click', function () {
-            SI.Modal.buka({
-              judul: 'Tambah Butir Soal Baru',
-              besar: true,
-              html:
-                '<form id="formSoal">' +
-                  '<div class="form-row-2">' +
-                    '<div class="field"><label>Paket Tujuan</label><select class="select" id="slPaket">' + pakets.map(function (pk) { return '<option value="' + esc(pk.id) + '">' + esc(pk.nama_paket) + '</option>'; }).join('') + '</select></div>' +
-                    '<div class="field"><label>Nama Section</label><input class="input" id="slSec" value="Bagian 1 — Penalaran Numerasi"></div>' +
-                  '</div>' +
-                  '<div class="field"><label>Pertanyaan</label><textarea class="textarea" id="slTanya" required placeholder="Tulis naskah soal..."></textarea></div>' +
-                  '<div class="form-row-2">' +
-                    '<div class="field"><label>Opsi A</label><input class="input" id="slA" required></div>' +
-                    '<div class="field"><label>Opsi B</label><input class="input" id="slB" required></div>' +
-                    '<div class="field"><label>Opsi C</label><input class="input" id="slC" required></div>' +
-                    '<div class="field"><label>Opsi D</label><input class="input" id="slD" required></div>' +
-                  '</div>' +
-                  '<div class="form-row-2">' +
-                    '<div class="field"><label>Kunci Jawaban</label><select class="select" id="slKunci"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option></select></div>' +
-                    '<div class="field"><label>Tingkat Kesulitan</label><select class="select" id="slDiff"><option>Mudah</option><option selected>Sedang</option><option>Sulit</option></select></div>' +
-                  '</div>' +
-                  '<div class="field"><label>Pembahasan</label><textarea class="textarea" id="slBahas" placeholder="Penjelasan langkah penyelesaian..."></textarea></div>' +
-                  '<button type="submit" class="btn btn-primary">Simpan Soal</button>' +
-                '</form>',
-              onReady: function () {
-                document.getElementById('formSoal').addEventListener('submit', function (e) {
-                  e.preventDefault();
-                  SI.T('soal.simpan', {
-                    paket_id: document.getElementById('slPaket').value, section_nama: document.getElementById('slSec').value,
-                    pertanyaan_teks: document.getElementById('slTanya').value, opsi_a: document.getElementById('slA').value,
-                    opsi_b: document.getElementById('slB').value, opsi_c: document.getElementById('slC').value, opsi_d: document.getElementById('slD').value,
-                    kunci_jawaban: document.getElementById('slKunci').value, tingkat_kesulitan: document.getElementById('slDiff').value,
-                    pembahasan: document.getElementById('slBahas').value
-                  }).then(function () { SI.Toast.ok('Soal berhasil disimpan.'); SI.Modal.tutup(); SI.Router.muatUlang(); })
-                    .catch(function (ex) { SI.Toast.err(ex.message); });
-                });
-              }
-            });
-          });
-
-          // Modal Impor Template Word (.docx) / Google Docs + Pratinjau
-          document.getElementById('btnImporDocs').addEventListener('click', function () {
-            var contohTpl = '[SECTION] Bagian 1 — Penalaran Numerasi\n[SOAL] Nilai dari 24 × 5 + 30 adalah...\n[A] 120\n[B] 140\n[C] 150\n[D] 160\n[KUNCI] C\n[PEMBAHASAN] 24 × 5 = 120, kemudian 120 + 30 = 150.\n[TINGKAT] Mudah\n';
-            SI.Modal.buka({
-              judul: 'Impor Soal Massal dari Template Word (.docx) / Google Docs',
-              besar: true,
-              html:
-                '<div class="card" style="background:var(--primary-soft);border-color:#BFDBFE;margin-bottom:14px;padding:14px">' +
-                  '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-                    '<div><strong>Langkah 1: Gunakan Format Template Standar</strong><div style="font-size:12.5px;color:var(--muted)">Tag wajib: <code>[SECTION]</code> <code>[SOAL]</code> <code>[A]-[E]</code> <code>[KUNCI]</code> <code>[PEMBAHASAN]</code>. Gambar di dalam dokumen Word/Docs otomatis diekstrak ke Google Drive.</div></div>' +
-                    '<button type="button" class="btn btn-secondary btn-sm" id="btnUnduhTplWord">' + Ikon('download', 14) + '<span>Unduh Template (.doc)</span></button>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="field"><label>Paket Tujuan Impor</label><select class="select" id="impPaket">' + pakets.map(function (pk) { return '<option value="' + esc(pk.id) + '">' + esc(pk.nama_paket) + '</option>'; }).join('') + '</select></div>' +
-                '<div class="grid-2" style="margin-bottom:12px">' +
-                  '<div class="field"><label>Opsi A: Unggah File Word (.docx)</label><input type="file" class="input" id="impFileDocx" accept=".docx"></div>' +
-                  '<div class="field"><label>Opsi B: Tempel URL / ID Google Docs</label><input class="input" id="impDocsUrl" placeholder="https://docs.google.com/document/d/.../edit"></div>' +
-                '</div>' +
-                '<div class="field"><label>Opsi C: Atau Tempel Teks Template Langsung (Pratinjau Cepat)</label><textarea class="textarea mono" id="impTeks" style="font-size:12.5px">' + esc(contohTpl) + '</textarea></div>' +
-                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' +
-                  '<button type="button" class="btn btn-secondary" id="btnPratinjauImpor">' + Ikon('eye', 15) + '<span>Pindai & Pratinjau Soal</span></button>' +
-                  '<button type="button" class="btn btn-primary" id="btnSimpanImpor">' + Ikon('check', 15) + '<span>Simpan Semua ke Bank Soal</span></button>' +
-                '</div>' +
-                '<div id="hasilPratinjau"></div>',
-              onReady: function () {
-                document.getElementById('btnUnduhTplWord').addEventListener('click', function () {
-                  var htmlDoc = '<html><meta charset="utf-8"><body><pre style="font-family:Calibri,sans-serif;font-size:11pt">' + contohTpl + '</pre></body></html>';
-                  var blob = new Blob([htmlDoc], { type: 'application/msword' });
-                  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Template-Impor-Soal-SI-TKA.doc';
-                  document.body.appendChild(a); a.click(); a.remove();
-                  SI.Toast.ok('Template Word berhasil diunduh.');
-                });
-
-                function kirimImpor(simpan) {
-                  var f = document.getElementById('impFileDocx').files[0];
-                  var url = document.getElementById('impDocsUrl').value.trim();
-                  var teks = document.getElementById('impTeks').value.trim();
-                  var pid = document.getElementById('impPaket').value;
-
-                  var pPayload = f ? SI.bacaFileBase64(f).then(function (r) { return { paket_id: pid, docx_base64: r.base64, docx_nama: r.name, simpan: simpan }; })
-                    : Promise.resolve(url ? { paket_id: pid, docs_url: url, simpan: simpan } : { paket_id: pid, teks_template: teks, simpan: simpan });
-
-                  pPayload.then(function (pl) { return SI.T('soal.imporDocs', pl); }).then(function (r) {
-                    if (r.mode === 'pratinjau') {
-                      document.getElementById('hasilPratinjau').innerHTML =
-                        '<div class="badge badge-ok" style="margin-bottom:8px">Berhasil memindai ' + r.total + ' butir soal</div>' +
-                        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Bagian</th><th>Pertanyaan</th><th>Kunci</th><th>Status</th></tr></thead><tbody>' +
-                        r.items.map(function (it) {
-                          return '<tr><td>' + esc(it.section_nama) + '</td><td class="td-trunc">' + esc(it.pertanyaan_teks) + '</td><td><span class="badge badge-ok">' + esc(it.kunci_jawaban) + '</span></td><td><span class="badge badge-info">Valid</span></td></tr>';
-                        }).join('') + '</tbody></table></div>';
-                    } else {
-                      SI.Toast.ok(r.total + ' soal berhasil diimpor ke Bank Soal!');
-                      SI.Modal.tutup();
-                      SI.Router.muatUlang();
-                    }
-                  }).catch(function (ex) { SI.Toast.err(ex.message); });
-                }
-
-                document.getElementById('btnPratinjauImpor').addEventListener('click', function () { kirimImpor(false); });
-                document.getElementById('btnSimpanImpor').addEventListener('click', function () { kirimImpor(true); });
-              }
-            });
+          ctx.el.querySelectorAll('[data-buka-bank]').forEach(function (card) {
+            var buka = function () {
+              ctx.st.paketAktif = card.getAttribute('data-buka-bank');
+              ctx.st.pgDet = 1;
+              ctx.st.qDet = ctx.st.q || '';
+              ctx.st.diffDet = ctx.st.diff || '';
+              SI.Router.muatUlang();
+            };
+            card.addEventListener('click', buka);
+            card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); buka(); } });
           });
         });
       });

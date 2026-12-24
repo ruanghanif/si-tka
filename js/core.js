@@ -12,12 +12,68 @@ window.SI = (function () {
   function aksiBaca(daftar) {
     daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; });
   }
-  aksiBaca('auth.config auth.boot murid.dashboard materi.list paket.list bayar.listMurid ujian.riwayat ujian.detail admin.dashboard soal.list bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
+  aksiBaca('auth.config auth.boot murid.dashboard materi.list paket.list bayar.listMurid ujian.riwayat ujian.detail admin.dashboard soal.list soal.ringkasan bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // ---------- Renderer Simbol & Rumus Matematika Aman XSS & Anti-Error ----------
+  var MATH_MAP = {
+    '\\times': '×', '\\cdot': '·', '\\div': '÷', '\\pm': '±', '\\mp': '∓',
+    '\\leq': '≤', '\\le': '≤', '\\geq': '≥', '\\ge': '≥', '\\neq': '≠', '\\ne': '≠',
+    '\\approx': '≈', '\\equiv': '≡', '\\infty': '∞', '\\pi': 'π', '\\degree': '°',
+    '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\delta': 'δ', '\\Delta': 'Δ',
+    '\\theta': 'θ', '\\lambda': 'λ', '\\mu': 'μ', '\\sigma': 'σ', '\\omega': 'ω',
+    '\\angle': '∠', '\\triangle': '△', '\\perp': '⊥', '\\parallel': '∥',
+    '\\cup': '∪', '\\cap': '∩', '\\in': '∈', '\\notin': '∉', '\\subset': '⊂', '\\subseteq': '⊆',
+    '\\rightarrow': '→', '\\to': '→', '\\Rightarrow': '⇒', '\\leftrightarrow': '↔',
+    '\\sum': '∑', '\\prod': '∏', '\\int': '∫', '\\forall': '∀', '\\exists': '∃', '\\therefore': '∴'
+  };
+
+  function renderMathExpr_(rawEscaped) {
+    var out = rawEscaped;
+    // \frac{a}{b} atau \dfrac{a}{b} (dukungan bertingkat 2 pass)
+    for (var pass = 0; pass < 2; pass++) {
+      out = out.replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="m-frac"><span class="m-num">$1</span><span class="m-den">$2</span></span>');
+      out = out.replace(/\\sqrt\[([^\]]+)\]\{([^{}]+)\}/g, '<span class="m-sqrt"><sup>$1</sup>√<span class="m-rad">$2</span></span>');
+      out = out.replace(/\\sqrt\{([^{}]+)\}/g, '<span class="m-sqrt">√<span class="m-rad">$1</span></span>');
+      out = out.replace(/\\overline\{([^{}]+)\}/g, '<span class="m-over">$1</span>');
+    }
+    // Simbol LaTeX standar
+    out = out.replace(/\\[a-zA-Z]+/g, function (cmd) { return MATH_MAP[cmd] || cmd; });
+    // Derajat ^\circ atau ^{o}
+    out = out.replace(/\^\{\\circ\}|\^\\circ/g, '°');
+    // Pangkat & indeks: x^{2n+1}, x^2, a_{12}, a_1
+    out = out.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>');
+    out = out.replace(/\^([A-Za-z0-9+\-]+)/g, '<sup>$1</sup>');
+    out = out.replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>');
+    out = out.replace(/([A-Za-z0-9)])_([A-Za-z0-9]+)/g, '$1<sub>$2</sub>');
+    return out;
+  }
+
+  function formatMath(teks) {
+    var safe = esc(teks);
+    if (!safe) return '';
+    try {
+      // 1. Blok display $$...$$ atau \[...\]
+      var res = safe.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, function (_, a, b) {
+        return '<span class="m-display">' + renderMathExpr_(a || b) + '</span>';
+      });
+      // 2. Inline $...$ (tanpa lookbehind agar kompatibel di semua browser mobile) atau \(...\)
+      res = res.replace(/\$(?!\s)((?:[^$\n]*?[^\s$])|[^\s$])\$|\\\((.+?)\\\)/g, function (_, a, b) {
+        return '<span class="m-inline">' + renderMathExpr_(a || b) + '</span>';
+      });
+      // 3. Perintah/ekspresi LaTeX yang ditulis langsung tanpa tanda $
+      if (/\\(?:d?frac|sqrt|times|div|pm|leq?|geq?|neq?|pi|angle|triangle|perp|parallel|approx|circ|overline)|[\^_]\{|\^[0-9n]/.test(res)) {
+        res = renderMathExpr_(res);
+      }
+      return res;
+    } catch (e) {
+      return safe;
+    }
   }
 
   function debounce(fn, ms) {
@@ -622,7 +678,7 @@ window.SI = (function () {
   }
 
   return {
-    esc: esc, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
+    esc: esc, formatMath: formatMath, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
     isDemoMode: isDemoMode, Toast: Toast, Modal: Modal, Sesi: Sesi, API: API, Data: Data, Q: Q, T: T,
     Router: Router, renderPagination: renderPagination, Charts: Charts, eksporCSV: eksporCSV,
     salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, buatQrisSvgDataUrl: buatQrisSvgDataUrl

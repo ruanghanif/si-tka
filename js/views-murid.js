@@ -508,14 +508,14 @@
                     '<strong style="font-size:15px">Soal Nomor ' + (qIdx + 1) + ' dari ' + soalSec.length + '</strong>' +
                     '<button type="button" class="btn btn-sm ' + (ragu[q.id] ? 'btn-accent' : 'btn-secondary') + '" id="btnRagu">' + Ikon('flag', 14) + '<span>' + (ragu[q.id] ? 'Ditandai Ragu-ragu' : 'Tandai Ragu-ragu') + '</span></button>' +
                   '</div>' +
-                  '<div class="exam-q-text">' + esc(q.pertanyaan_teks) + '</div>' +
+                  '<div class="exam-q-text math-body">' + SI.formatMath(q.pertanyaan_teks) + '</div>' +
                   (q.gambar_url ? '<div style="margin-bottom:16px"><img src="' + esc(q.gambar_url) + '" alt="Ilustrasi soal" style="max-height:280px;border-radius:10px;border:1px solid var(--border);cursor:zoom-in" id="imgSoalZoom"></div>' : '') +
                   '<div id="opsiList">' +
                     opsiList.map(function (k) {
                       var aktif = jawaban[q.id] === k;
                       return '<button type="button" class="exam-opt ' + (aktif ? 'terpilih' : '') + '" data-opsi="' + k + '" style="width:100%;text-align:left">' +
                         '<span class="exam-opt-key">' + k + '</span>' +
-                        '<span style="font-size:15px;line-height:1.5">' + esc(q['opsi_' + k.toLowerCase()]) + '</span>' +
+                        '<span class="math-body" style="font-size:15px;line-height:1.5">' + SI.formatMath(q['opsi_' + k.toLowerCase()]) + '</span>' +
                       '</button>';
                     }).join('') +
                   '</div>' +
@@ -650,12 +650,12 @@
               return '<div class="card" style="margin-bottom:12px">' +
                 '<div class="card-head"><h3 class="card-title">Soal #' + s.nomor_urut + ' — ' + esc(s.section_nama) + '</h3>' +
                   '<span class="badge ' + (s.benar ? 'badge-ok' : 'badge-danger') + '">' + (s.benar ? 'Benar' : 'Perlu Evaluasi') + '</span></div>' +
-                '<p style="margin:0 0 10px;font-size:15px">' + esc(s.pertanyaan_teks) + '</p>' +
+                '<p class="math-body" style="margin:0 0 10px;font-size:15px">' + SI.formatMath(s.pertanyaan_teks) + '</p>' +
                 '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
                   '<span class="badge badge-neutral">Jawaban Anda: ' + esc(s.jawaban_murid || 'Kosong') + '</span>' +
                   '<span class="badge badge-ok">Kunci Jawaban: ' + esc(s.kunci_jawaban) + '</span>' +
                 '</div>' +
-                '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13.5px"><strong>Pembahasan:</strong> ' + esc(s.pembahasan) + '</div>' +
+                '<div class="math-body" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13.5px"><strong>Pembahasan:</strong> ' + SI.formatMath(s.pembahasan) + '</div>' +
               '</div>';
             }).join('') +
             SI.renderPagination(pemb.meta, 'pemb');

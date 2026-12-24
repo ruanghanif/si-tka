@@ -68,7 +68,7 @@ window.SITKA_MOCK = (function () {
       ],
       soal: [
         { id: 'SOL-001', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 1 — Penalaran Numerasi', nomor_urut: 1, pertanyaan_teks: 'Sebuah perpustakaan menata 180 buku Matematika dan 120 buku IPA ke dalam beberapa rak dengan jumlah tiap jenis buku sama banyak di setiap rak. Berapa jumlah rak terbanyak yang dapat digunakan?', gambar_url: '', opsi_a: '30 rak', opsi_b: '45 rak', opsi_c: '60 rak', opsi_d: '90 rak', opsi_e: '', kunci_jawaban: 'C', pembahasan: 'FPB dari 180 dan 120 adalah 60. Jadi maksimal 60 rak (masing-masing 3 buku Matematika dan 2 buku IPA).', tingkat_kesulitan: 'Mudah', sumber_impor: 'Manual' },
-        { id: 'SOL-002', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 1 — Penalaran Numerasi', nomor_urut: 2, pertanyaan_teks: 'Jika 4 pekerja mampu menyelesaikan pengecatan ruang kelas dalam 15 jam, berapa lama waktu yang dibutuhkan jika ditambah 2 pekerja lagi dengan kecepatan kerja sama?', gambar_url: '', opsi_a: '8 jam', opsi_b: '10 jam', opsi_c: '12 jam', opsi_d: '13 jam', opsi_e: '', kunci_jawaban: 'B', pembahasan: 'Perbandingan berbalik nilai: 4 × 15 = 6 × t → t = 10 jam.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Manual' },
+        { id: 'SOL-002', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 1 — Penalaran Numerasi', nomor_urut: 2, pertanyaan_teks: 'Hasil dari $\\frac{3}{4} + \\frac{2}{5} \\times \\sqrt{25} - 2^2$ adalah...', gambar_url: '', opsi_a: '$\\frac{-5}{4}$', opsi_b: '$\\frac{-1}{4}$', opsi_c: '$\\frac{3}{4}$', opsi_d: '$\\frac{11}{4}$', opsi_e: '', kunci_jawaban: 'B', pembahasan: '$\\frac{2}{5} \\times 5 = 2$, maka $\\frac{3}{4} + 2 - 4 = \\frac{3}{4} - 2 = -\\frac{5}{4}$. Namun cek urutan: $\\frac{3}{4} + 2 - 4 = -1\\frac{1}{4}$.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Manual' },
         { id: 'SOL-003', paket_id: 'PKT-GRATIS01', section_nama: 'Bagian 2 — Literasi Informasi', nomor_urut: 3, pertanyaan_teks: 'Berdasarkan laporan literasi digital sekolah, 72% siswa membaca ringkasan materi melalui ponsel sebelum tidur selama 20 menit. Kesimpulan yang paling tepat dan sesuai data adalah...', gambar_url: '', opsi_a: 'Seluruh siswa tidak lagi menyukai buku cetak.', opsi_b: 'Mayoritas siswa memanfaatkan perangkat seluler untuk meninjau materi secara singkat.', opsi_c: 'Membaca lewat ponsel pasti menaikkan nilai 72%.', opsi_d: 'Hanya 20% siswa yang belajar malam hari.', opsi_e: '', kunci_jawaban: 'B', pembahasan: 'Angka 72% menunjukkan mayoritas siswa menggunakan ponsel untuk meninjau ringkasan materi secara singkat.', tingkat_kesulitan: 'Mudah', sumber_impor: 'Word_Docs' },
         { id: 'SOL-004', paket_id: 'PKT-GRATIS02', section_nama: 'Bagian 1 — Fisika & Energi', nomor_urut: 1, pertanyaan_teks: 'Sebuah benda bermassa 2 kg bergerak lurus dengan kecepatan tetap 4 m/s. Besar energi kinetik benda tersebut adalah...', gambar_url: '', opsi_a: '8 Joule', opsi_b: '16 Joule', opsi_c: '24 Joule', opsi_d: '32 Joule', opsi_e: '', kunci_jawaban: 'B', pembahasan: 'Ek = 1/2 × m × v² = 1/2 × 2 × 16 = 16 Joule.', tingkat_kesulitan: 'Mudah', sumber_impor: 'Manual' },
         { id: 'SOL-005', paket_id: 'PKT-GRATIS02', section_nama: 'Bagian 2 — Biologi & Ekosistem', nomor_urut: 2, pertanyaan_teks: 'Pada rantai makanan sawah (Padi → Tikus → Ular → Elang), apabila populasi ular menurun drastis akibat perburuan, dampak langsung yang paling mungkin terjadi adalah...', gambar_url: '', opsi_a: 'Populasi padi meningkat pesat.', opsi_b: 'Populasi tikus meningkat dan produksi padi menurun.', opsi_c: 'Populasi elang meningkat drastis.', opsi_d: 'Tidak ada perubahan keseimbangan ekosistem.', opsi_e: '', kunci_jawaban: 'B', pembahasan: 'Berkurangnya predator (ular) menyebabkan populasi tikus melonjak sehingga merusak tanaman padi.', tingkat_kesulitan: 'Sedang', sumber_impor: 'Word_Docs' },
@@ -496,11 +496,36 @@ window.SITKA_MOCK = (function () {
         }
       };
     }
+    if (a === 'soal.ringkasan') {
+      var rq = String(p.q || '').toLowerCase();
+      var rdiff = String(p.tingkat_kesulitan || '');
+      var rtipe = String(p.tipe || '');
+      var cards = db.paket.filter(function (pk) { return !rtipe || pk.tipe_akses === rtipe; }).map(function (pk) {
+        var list = db.soal.filter(function (s) { return s.paket_id === pk.id; });
+        var filtered = list.filter(function (s) {
+          if (rdiff && s.tingkat_kesulitan !== rdiff) return false;
+          if (rq && (s.pertanyaan_teks + ' ' + s.section_nama + ' ' + pk.nama_paket + ' ' + pk.mata_pelajaran).toLowerCase().indexOf(rq) === -1) return false;
+          return true;
+        });
+        var mudah = 0, sedang = 0, sulit = 0, docs = 0, sec = {};
+        list.forEach(function (s) {
+          if (s.tingkat_kesulitan === 'Mudah') mudah++; else if (s.tingkat_kesulitan === 'Sulit') sulit++; else sedang++;
+          if (s.sumber_impor === 'Word_Docs') docs++;
+          if (s.section_nama) sec[s.section_nama] = 1;
+        });
+        return { paket_id: pk.id, nama_paket: pk.nama_paket, mata_pelajaran: pk.mata_pelajaran, tipe_akses: pk.tipe_akses, durasi_total_menit: pk.durasi_total_menit, jeda_transisi_menit: pk.jeda_transisi_menit, jumlah_soal: list.length, jumlah_cocok: filtered.length, mudah: mudah, sedang: sedang, sulit: sulit, sumber_docs: docs, jumlah_section: Object.keys(sec).length || 1 };
+      }).filter(function (c) {
+        if (!rq && !rdiff) return true;
+        return c.jumlah_cocok > 0 || (rq && !rdiff && (c.nama_paket + ' ' + c.mata_pelajaran).toLowerCase().indexOf(rq) > -1);
+      });
+      return { ok: true, data: pag(cards, p.page, p.perPage || 9) };
+    }
     if (a === 'soal.list') {
       var sq = String(p.q || '').toLowerCase();
       var sl = db.soal.filter(function (s) {
         if (p.paket_id && s.paket_id !== p.paket_id) return false;
-        if (sq && s.pertanyaan_teks.toLowerCase().indexOf(sq) === -1) return false;
+        if (p.tingkat_kesulitan && s.tingkat_kesulitan !== p.tingkat_kesulitan) return false;
+        if (sq && (s.pertanyaan_teks + ' ' + s.section_nama).toLowerCase().indexOf(sq) === -1) return false;
         return true;
       }).map(function (s) {
         var pk = db.paket.find(function (x) { return x.id === s.paket_id; }) || {};
@@ -509,10 +534,27 @@ window.SITKA_MOCK = (function () {
       return { ok: true, data: pag(sl, p.page, p.perPage || 10) };
     }
     if (a === 'soal.simpan') {
-      var sNew = Object.assign({ id: 'SOL-' + Date.now().toString().slice(-4), nomor_urut: db.soal.length + 1, sumber_impor: 'Manual' }, p);
+      if (p.id) {
+        var sIdx = db.soal.findIndex(function (x) { return x.id === p.id; });
+        if (sIdx > -1) { Object.assign(db.soal[sIdx], p); save(db); return { ok: true, data: db.soal[sIdx] }; }
+      }
+      var sNew = Object.assign({ id: 'SOL-' + Date.now().toString().slice(-4), nomor_urut: db.soal.filter(function (x) { return x.paket_id === p.paket_id; }).length + 1, sumber_impor: 'Manual' }, p);
       db.soal.push(sNew);
       save(db);
       return { ok: true, data: sNew };
+    }
+    if (a === 'soal.hapus') {
+      var ids = Array.isArray(p.ids) ? p.ids : (p.id ? [p.id] : []);
+      var awal = db.soal.length;
+      db.soal = db.soal.filter(function (s) { return ids.indexOf(s.id) === -1; });
+      save(db);
+      return { ok: true, data: { terhapus: awal - db.soal.length } };
+    }
+    if (a === 'soal.hapusPaket') {
+      var awalP = db.soal.length;
+      db.soal = db.soal.filter(function (s) { return s.paket_id !== p.paket_id; });
+      save(db);
+      return { ok: true, data: { terhapus: awalP - db.soal.length } };
     }
     if (a === 'soal.imporDocs') {
       var txt = p.teks_template || '[SECTION] Bagian 1\n[SOAL] Contoh soal hasil ekstraksi dari Word/Google Docs: Nilai dari 15 × 4 adalah...\n[A] 45\n[B] 60\n[C] 75\n[D] 90\n[KUNCI] B\n[PEMBAHASAN] 15 dikali 4 sama dengan 60.';
