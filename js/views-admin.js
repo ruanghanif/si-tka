@@ -781,25 +781,71 @@
         if (modeTab === 'metode') {
           var ewList = (metode.ewallet || []).map(function (x) { return Object.assign({}, x); });
           var bankList = (metode.bank || []).map(function (x) { return Object.assign({}, x); });
-          var newQrisBase64 = '', newQrisMime = '', hapusQrisFlag = false;
+          var qrisNamaVal = metode.qris_nama || 'QRIS Resmi SI-TKA';
+          var catBayarVal = metode.catatan || '';
+          var newQrisBase64 = '', newQrisMime = '', newQrisFileName = '', hapusQrisFlag = false, belumDisimpan = false;
+
+          function simpanSemuaMetode(btnList) {
+            (btnList || []).forEach(function (b) { if (b) { b.disabled = true; b.innerHTML = '<span>Menyimpan ke server...</span>'; } });
+            SI.T('bayar.metodeSimpan', {
+              qris_base64: newQrisBase64 || undefined,
+              qris_mime: newQrisMime || undefined,
+              qris_nama_file: newQrisFileName || undefined,
+              hapus_qris: hapusQrisFlag,
+              qris_nama: qrisNamaVal.trim() || 'QRIS Resmi SI-TKA',
+              catatan: catBayarVal.trim(),
+              ewallet: ewList.filter(function (x) { return x.nama && x.nomor; }),
+              bank: bankList.filter(function (x) { return x.nama && x.nomor; })
+            }, { sesudah: [['bayar.metodeGet', {}]] }).then(function () {
+              belumDisimpan = false;
+              newQrisBase64 = '';
+              hapusQrisFlag = false;
+              SI.Toast.ok('QRIS Statis & Metode Pembayaran berhasil disimpan permanen!');
+              SI.Router.muatUlang();
+            }).catch(function (ex) {
+              SI.Toast.err(ex.message || 'Gagal menyimpan metode pembayaran. Pastikan backend Pembayaran.gs sudah diperbarui.');
+              renderMetodeBody();
+            });
+          }
 
           function renderMetodeBody() {
             var qPreview = newQrisBase64 || (!hapusQrisFlag && metode.qris_url) || '';
+            var headerMetode =
+              '<div class="page-head"><div><h1>QRIS, Metode Pembayaran & Kode Akses</h1><p>Unggah QRIS Statis utama, tambahkan E-Wallet & Rekening Bank, lalu klik Simpan agar langsung tampil di murid.</p></div>' +
+                '<div class="page-actions">' +
+                  '<button type="button" class="btn btn-success btn-sm" id="btnSimpanMetodeTop">' + Ikon('check', 15) + '<span>Simpan QRIS & Metode</span></button>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" id="btnBuatTrxManual">' + Ikon('plus', 15) + '<span>Buat Transaksi / Kode</span></button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="tabs">' +
+                '<button type="button" class="tab-btn" data-mtab="transaksi">Transaksi & Kode Akses (CRUD)</button>' +
+                '<button type="button" class="tab-btn aktif" data-mtab="metode">Pengaturan QRIS Statis, E-Wallet & Bank</button>' +
+              '</div>';
+
+            var bannerBelum = belumDisimpan
+              ? '<div class="card" style="background:#FFFBEB;border-color:#F59E0B;margin-bottom:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+                  '<span style="font-size:13.5px;font-weight:600;color:#92400E">Ada perubahan QRIS / metode pembayaran yang belum disimpan ke server.</span>' +
+                  '<button type="button" class="btn btn-primary btn-sm" id="btnSimpanBanner">' + Ikon('check', 14) + '<span>Simpan Sekarang</span></button>' +
+                '</div>'
+              : '';
+
             ctx.el.innerHTML =
-              headerHtml +
+              headerMetode +
+              bannerBelum +
               '<div class="grid-2">' +
                 '<div class="card">' +
-                  '<div class="card-head"><h3 class="card-title">1. QRIS Statis Utama (Default Murid)</h3><span class="badge ' + (qPreview ? 'badge-ok' : 'badge-neutral') + '">' + (qPreview ? 'Terpasang' : 'Belum Unggah') + '</span></div>' +
+                  '<div class="card-head"><h3 class="card-title">1. QRIS Statis Utama (Default Murid)</h3><span class="badge ' + (belumDisimpan && newQrisBase64 ? 'badge-warn' : (qPreview ? 'badge-ok' : 'badge-neutral')) + '">' + (belumDisimpan && newQrisBase64 ? 'Belum Disimpan' : (qPreview ? 'Tersimpan' : 'Belum Unggah')) + '</span></div>' +
                   '<p class="field-hint" style="margin-top:0">Gambar QRIS Statis ini otomatis ditampilkan ke setiap murid saat membuka paket Premium (tetap dapat diganti per anak di tab Transaksi).</p>' +
                   '<div class="qris-frame" style="margin-bottom:12px">' +
                     (qPreview ? '<img src="' + esc(qPreview) + '" alt="QRIS Statis Utama" style="max-height:220px;margin:0 auto 10px;border-radius:10px">' : '<div style="padding:36px 12px;color:var(--muted);font-size:13px">Belum ada gambar QRIS Statis yang diunggah</div>') +
                     '<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">' +
-                      '<label class="btn btn-primary btn-sm" style="cursor:pointer">' + Ikon('upload', 14) + '<span>Unggah Gambar QRIS</span><input type="file" id="inQrisMaster" accept="image/*" style="display:none"></label>' +
+                      '<label class="btn btn-secondary btn-sm" style="cursor:pointer">' + Ikon('upload', 14) + '<span>Pilih Gambar QRIS</span><input type="file" id="inQrisMaster" accept="image/*" style="display:none"></label>' +
                       (qPreview ? '<button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusQrisMaster">Hapus Gambar</button>' : '') +
                     '</div>' +
                   '</div>' +
-                  '<div class="field"><label>Nama Merchant / Label QRIS</label><input class="input" id="inQrisNama" value="' + esc(metode.qris_nama || 'QRIS Resmi SI-TKA') + '"></div>' +
-                  '<div class="field"><label>Catatan / Instruksi Pembayaran untuk Murid</label><textarea class="textarea" id="inCatBayar">' + esc(metode.catatan || '') + '</textarea></div>' +
+                  '<div class="field"><label>Nama Merchant / Label QRIS</label><input class="input" id="inQrisNama" value="' + esc(qrisNamaVal) + '"></div>' +
+                  '<div class="field"><label>Catatan / Instruksi Pembayaran untuk Murid</label><textarea class="textarea" id="inCatBayar">' + esc(catBayarVal) + '</textarea></div>' +
+                  '<button type="button" class="btn btn-primary btn-block" id="btnSimpanQrisKiri">' + Ikon('check', 16) + '<span>Simpan QRIS Statis</span></button>' +
                 '</div>' +
                 '<div>' +
                   '<div class="card" style="margin-bottom:16px">' +
@@ -827,30 +873,34 @@
               '</div>';
 
             ikatTabHeader();
+            document.getElementById('inQrisNama').addEventListener('input', function (e) { qrisNamaVal = e.target.value; belumDisimpan = true; });
+            document.getElementById('inCatBayar').addEventListener('input', function (e) { catBayarVal = e.target.value; belumDisimpan = true; });
             document.getElementById('inQrisMaster').addEventListener('change', function (e) {
               var f = e.target.files[0]; if (!f) return;
-              SI.bacaFileBase64(f).then(function (r) { newQrisBase64 = r.base64; newQrisMime = r.type; hapusQrisFlag = false; renderMetodeBody(); });
+              SI.kompresGambar(f, 560, 40000).then(function (r) {
+                newQrisBase64 = r.base64; newQrisMime = r.type; newQrisFileName = r.name;
+                hapusQrisFlag = false; belumDisimpan = true;
+                renderMetodeBody();
+                SI.Toast.ok('Pratinjau QRIS siap — klik "Simpan QRIS Statis" untuk menyimpan permanen.');
+              });
             });
             var btnH = document.getElementById('btnHapusQrisMaster');
-            if (btnH) btnH.addEventListener('click', function () { newQrisBase64 = ''; hapusQrisFlag = true; renderMetodeBody(); });
-            document.getElementById('btnAddEw').addEventListener('click', function () { ewList.push({ nama: 'DANA', nomor: '', atas_nama: '' }); renderMetodeBody(); });
-            document.getElementById('btnAddBank').addEventListener('click', function () { bankList.push({ nama: 'Bank BSI', nomor: '', atas_nama: '' }); renderMetodeBody(); });
-            ctx.el.querySelectorAll('[data-del-ew]').forEach(function (b) { b.addEventListener('click', function () { ewList.splice(Number(b.getAttribute('data-del-ew')), 1); renderMetodeBody(); }); });
-            ctx.el.querySelectorAll('[data-del-bk]').forEach(function (b) { b.addEventListener('click', function () { bankList.splice(Number(b.getAttribute('data-del-bk')), 1); renderMetodeBody(); }); });
-            ctx.el.querySelectorAll('[data-ew-f]').forEach(function (inp) { inp.addEventListener('input', function () { ewList[Number(inp.getAttribute('data-i'))][inp.getAttribute('data-ew-f')] = inp.value; }); });
-            ctx.el.querySelectorAll('[data-bk-f]').forEach(function (inp) { inp.addEventListener('input', function () { bankList[Number(inp.getAttribute('data-i'))][inp.getAttribute('data-bk-f')] = inp.value; }); });
-            document.getElementById('btnSimpanMetode').addEventListener('click', function () {
-              var btn = this; btn.disabled = true; btn.textContent = 'Menyimpan...';
-              SI.T('bayar.metodeSimpan', {
-                qris_base64: newQrisBase64 || undefined,
-                qris_mime: newQrisMime || undefined,
-                hapus_qris: hapusQrisFlag,
-                qris_nama: document.getElementById('inQrisNama').value.trim(),
-                catatan: document.getElementById('inCatBayar').value.trim(),
-                ewallet: ewList.filter(function (x) { return x.nama && x.nomor; }),
-                bank: bankList.filter(function (x) { return x.nama && x.nomor; })
-              }).then(function () { SI.Toast.ok('QRIS Statis & Metode Pembayaran berhasil disimpan!'); SI.Router.muatUlang(); })
-                .catch(function (ex) { SI.Toast.err(ex.message); btn.disabled = false; btn.textContent = 'Simpan Semua Metode Pembayaran'; });
+            if (btnH) btnH.addEventListener('click', function () { newQrisBase64 = ''; hapusQrisFlag = true; belumDisimpan = true; renderMetodeBody(); });
+            document.getElementById('btnAddEw').addEventListener('click', function () { ewList.push({ nama: 'DANA', nomor: '', atas_nama: '' }); belumDisimpan = true; renderMetodeBody(); });
+            document.getElementById('btnAddBank').addEventListener('click', function () { bankList.push({ nama: 'Bank BSI', nomor: '', atas_nama: '' }); belumDisimpan = true; renderMetodeBody(); });
+            ctx.el.querySelectorAll('[data-del-ew]').forEach(function (b) { b.addEventListener('click', function () { ewList.splice(Number(b.getAttribute('data-del-ew')), 1); belumDisimpan = true; renderMetodeBody(); }); });
+            ctx.el.querySelectorAll('[data-del-bk]').forEach(function (b) { b.addEventListener('click', function () { bankList.splice(Number(b.getAttribute('data-del-bk')), 1); belumDisimpan = true; renderMetodeBody(); }); });
+            ctx.el.querySelectorAll('[data-ew-f]').forEach(function (inp) { inp.addEventListener('input', function () { ewList[Number(inp.getAttribute('data-i'))][inp.getAttribute('data-ew-f')] = inp.value; belumDisimpan = true; }); });
+            ctx.el.querySelectorAll('[data-bk-f]').forEach(function (inp) { inp.addEventListener('input', function () { bankList[Number(inp.getAttribute('data-i'))][inp.getAttribute('data-bk-f')] = inp.value; belumDisimpan = true; }); });
+
+            var semuaBtnSimpan = [
+              document.getElementById('btnSimpanMetodeTop'),
+              document.getElementById('btnSimpanBanner'),
+              document.getElementById('btnSimpanQrisKiri'),
+              document.getElementById('btnSimpanMetode')
+            ];
+            semuaBtnSimpan.forEach(function (b) {
+              if (b) b.addEventListener('click', function () { simpanSemuaMetode(semuaBtnSimpan); });
             });
           }
 
@@ -976,9 +1026,9 @@
           });
           document.getElementById('upQrisAnak').addEventListener('change', function (e) {
             var f = e.target.files[0]; if (!f) return;
-            SI.bacaFileBase64(f).then(function (r) {
+            SI.kompresGambar(f, 560, 40000).then(function (r) {
               return SI.T('bayar.tetapkanQris', { transaksi_id: sel.id, qris_base64: r.base64, qris_mime: r.type });
-            }).then(function () { SI.Toast.ok('QRIS unik untuk murid ini berhasil diperbarui.'); SI.Router.muatUlang(); })
+            }).then(function () { SI.Toast.ok('QRIS unik untuk murid ini berhasil disimpan!'); SI.Router.muatUlang(); })
               .catch(function (ex) { SI.Toast.err(ex.message); });
           });
           document.getElementById('btnSetujuiTrx').addEventListener('click', function () {

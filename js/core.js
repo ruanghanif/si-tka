@@ -670,6 +670,40 @@ window.SI = (function () {
     });
   }
 
+  // Kompres gambar (QRIS / bukti bayar) agar tajam dibaca kamera, cepat diunggah, & aman kuota GAS
+  function kompresGambar(file, maxDim, maxBase64Len) {
+    maxDim = maxDim || 640;
+    maxBase64Len = maxBase64Len || 42000;
+    return bacaFileBase64(file).then(function (raw) {
+      if (!/^image\//i.test(file.type || '') || raw.base64.length <= maxBase64Len) return raw;
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            var r = Math.min(maxDim / w, maxDim / h);
+            w = Math.max(1, Math.round(w * r));
+            h = Math.max(1, Math.round(h * r));
+          }
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          var q = 0.88, dataUrl = cv.toDataURL('image/jpeg', q);
+          while (dataUrl.length > maxBase64Len && q > 0.45) {
+            q -= 0.1;
+            dataUrl = cv.toDataURL('image/jpeg', q);
+          }
+          resolve({ base64: dataUrl, name: file.name.replace(/\.[^.]+$/, '.jpg'), type: 'image/jpeg' });
+        };
+        img.onerror = function () { resolve(raw); };
+        img.src = raw.base64;
+      });
+    });
+  }
+
   // Generate QRIS Statis SVG unik per anak/label saat belum diunggah gambar kustom
   function buatQrisSvgDataUrl(label, nominal, namaMurid) {
     var seed = String(label || 'QRIS') + ':' + String(nominal || 50000);
@@ -697,6 +731,6 @@ window.SI = (function () {
     esc: esc, formatMath: formatMath, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
     isDemoMode: isDemoMode, Toast: Toast, Modal: Modal, Sesi: Sesi, API: API, Data: Data, Q: Q, T: T,
     Router: Router, renderPagination: renderPagination, Charts: Charts, eksporCSV: eksporCSV,
-    salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, buatQrisSvgDataUrl: buatQrisSvgDataUrl
+    salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, kompresGambar: kompresGambar, buatQrisSvgDataUrl: buatQrisSvgDataUrl
   };
 })();
