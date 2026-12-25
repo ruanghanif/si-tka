@@ -33,6 +33,12 @@
     return m + ' menit';
   }
 
+  function labelFokusTka(fk) {
+    if (fk === 'Literasi') return '<span class="badge badge-info">Hari 1 • Literasi</span>';
+    if (fk === 'Numerasi') return '<span class="badge badge-warn">Hari 2 • Numerasi</span>';
+    return '<span class="badge badge-neutral">Simulasi Mix</span>';
+  }
+
   // Helper kartu paket proporsional anti-overflow & anti-wrap
   function renderPaketCard(pk) {
     var isPrem = pk.tipe_akses === 'Premium';
@@ -48,6 +54,7 @@
 
     return '<article class="card card-interactive">' +
       '<div class="card-head"><h3 class="card-title" title="' + esc(pk.nama_paket) + '">' + esc(pk.nama_paket) + '</h3>' + badgeHtml + '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + labelFokusTka(pk.fokus_tka) + '</div>' +
       '<p class="card-desc">' + esc(pk.deskripsi || 'Latihan persiapan ujian TKA SMP/MTs.') + '</p>' +
       '<div class="card-meta">' +
         '<span class="meta-chip">' + Ikon('file-text', 13) + '<span>' + (pk.jumlah_soal || 0) + ' Soal</span></span>' +
@@ -363,13 +370,19 @@
     role: 'murid',
     muat: function () { return [['paket.list', { page: 1, perPage: 6 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', mapel = ctx.st.mapel || '';
-      return SI.Q('paket.list', { page: page, perPage: 6, q: q, tipe: tipe, mapel: mapel }, { ttl: 5000 }).then(function (res) {
+      var page = ctx.st.page || 1, pp = ctx.st.perPage || 6, q = ctx.st.q || '', tipe = ctx.st.tipe || '', mapel = ctx.st.mapel || '', fokus = ctx.st.fokus || '';
+      return SI.Q('paket.list', { page: page, perPage: pp, q: q, tipe: tipe, mapel: mapel, fokus_tka: fokus }, { ttl: 5000 }).then(function (res) {
         if (ctx.basi()) return;
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Ruang Latihan & Simulasi Intensif TKA</h1><p>Pilih paket latihan gratis atau buka gembok Simulasi Intensif TKA dengan Kode Khusus.</p></div></div>' +
+          '<div class="page-head"><div><h1>Ruang Latihan & Simulasi Intensif TKA</h1><p>Pilih khusus soal <b>Literasi (Hari 1)</b>, <b>Numerasi (Hari 2)</b>, atau <b>Simulasi Mix (Keduanya)</b>.</p></div></div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariPaket" value="' + esc(q) + '" placeholder="Cari nama paket atau mapel...">' +
+            '<select class="select select-inline" id="fltFokusPk">' +
+              '<option value="">Semua Fokus TKA</option>' +
+              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi Saja (Hari 1)</option>' +
+              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi Saja (Hari 2)</option>' +
+              '<option value="Mix"' + (fokus === 'Mix' ? ' selected' : '') + '>Mix / Simulasi Lengkap</option>' +
+            '</select>' +
             '<select class="select select-inline" id="fltMapelPk">' +
               SI.renderOpsiKategori(mapel, 'Semua Mapel / Kategori') +
             '</select>' +
@@ -385,9 +398,13 @@
 
         ctx.nanti(function () {
           document.getElementById('cariPaket').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltFokusPk').addEventListener('change', function (e) { ctx.st.fokus = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltMapelPk').addEventListener('change', function (e) { ctx.st.mapel = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltTipe').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ctx.el.querySelectorAll('[data-perpage]').forEach(function (sel) {
+            sel.addEventListener('change', function (e) { ctx.st.perPage = e.target.value === 'all' ? 'all' : Number(e.target.value); ctx.st.page = 1; SI.Router.muatUlang(); });
+          });
           var g = document.getElementById('gridPaketAll');
           if (g) ikatAksiPaket(g, res.items);
         });

@@ -562,12 +562,22 @@ window.SI = (function () {
     }
   };
 
-  // ---------- Komponen Pagination Pill ----------
+  // ---------- Komponen Pagination Pill + Pemilih Jumlah Data (10 / 20 / 50 / 100 / Semua) ----------
   function renderPagination(meta, idPrefix) {
     if (!meta) return '';
     var p = meta.page || 1, tp = meta.totalPages || 1, tot = meta.total || 0, pp = meta.perPage || 10;
+    var showAll = !!meta.showAll;
+    var curVal = showAll ? 'all' : String(pp);
     var dari = tot ? ((p - 1) * pp + 1) : 0;
     var sampai = Math.min(tot, p * pp);
+    var opsiList = ['10', '20', '50', '100', 'all'];
+    if (!showAll && opsiList.indexOf(curVal) === -1) opsiList.unshift(curVal);
+    var perPageHtml = '<select class="select select-inline" data-perpage="' + (idPrefix || 'pg') + '" style="min-width:96px;min-height:32px;padding:3px 8px;font-size:12.5px" aria-label="Jumlah data per halaman">' +
+      opsiList.map(function (v) {
+        var lbl = v === 'all' ? 'Semua' : (v + ' / hal');
+        return '<option value="' + v + '"' + (curVal === v ? ' selected' : '') + '>' + lbl + '</option>';
+      }).join('') +
+    '</select>';
     var btns = '<button type="button" class="pg-btn" data-pg="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + '>Sebelumnya</button>';
     var start = Math.max(1, p - 2), end = Math.min(tp, p + 2);
     for (var i = start; i <= end; i++) {
@@ -576,7 +586,7 @@ window.SI = (function () {
     btns += '<button type="button" class="pg-btn" data-pg="' + (p + 1) + '"' + (p >= tp ? ' disabled' : '') + '>Berikutnya</button>';
     return '<div class="pagination" data-pg-wrap="' + (idPrefix || 'pg') + '">' +
       '<span>Menampilkan <strong>' + dari + '–' + sampai + '</strong> dari <strong>' + tot + '</strong> data</span>' +
-      '<div class="pg-btns">' + btns + '</div></div>';
+      '<div class="pg-btns">' + perPageHtml + btns + '</div></div>';
   }
 
   // ---------- SVG Charts Tanpa CDN (Turbo2 §4.7) ----------
@@ -822,7 +832,8 @@ window.SI = (function () {
     }
 
     var contoh1 = buatTabelSoalXml(1, [
-      { label: 'Bagian / Section', value: 'Bagian 1 — Penalaran Numerasi' },
+      { label: 'Bagian / Section', value: 'Hari 2 — Penalaran Numerasi' },
+      { label: 'Bidang TKA (Literasi / Numerasi)', value: 'Numerasi' },
       { label: 'Tipe Soal (PG / PGK / BS)', value: 'PG' },
       { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Sebuah koperasi sekolah menjual paket alat tulis berisi 3 buku dan 2 pensil. (Anda dapat menempel gambar grafik/diagram langsung di sel ini, atau kosongkan jika tidak ada bacaan).' },
       { label: 'Pertanyaan', value: 'Hasil dari $\\frac{3}{4} + \\frac{1}{2} \\times \\sqrt{16}$ adalah...' },
@@ -837,22 +848,24 @@ window.SI = (function () {
     ]);
 
     var contoh2 = buatTabelSoalXml(2, [
-      { label: 'Bagian / Section', value: 'Bagian 1 — Penalaran Numerasi' },
+      { label: 'Bagian / Section', value: 'Hari 1 — Literasi Membaca' },
+      { label: 'Bidang TKA (Literasi / Numerasi)', value: 'Literasi' },
       { label: 'Tipe Soal (PG / PGK / BS)', value: 'PGK' },
-      { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Diketahui himpunan bilangan bulat $x$ memenuhi $-3 < x \\le 4$.' },
-      { label: 'Pertanyaan', value: 'Pernyataan berikut yang BENAR adalah... (Pilihan Ganda Kompleks — boleh lebih dari 1 kunci)' },
-      { label: 'Opsi A', value: 'Bilangan $-2$ termasuk nilai $x$' },
-      { label: 'Opsi B', value: 'Bilangan $-3$ termasuk nilai $x$' },
-      { label: 'Opsi C', value: 'Bilangan $4$ termasuk nilai $x$' },
-      { label: 'Opsi D', value: 'Banyaknya bilangan bulat $x$ adalah 7' },
+      { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Perpustakaan sekolah mencatat 75% siswa meminjam buku sains digital dan 60% aktif mengikuti klub literasi mingguan.' },
+      { label: 'Pertanyaan', value: 'Pernyataan berikut yang SESUAI dengan bacaan adalah... (Pilihan Ganda Kompleks — boleh lebih dari 1 kunci)' },
+      { label: 'Opsi A', value: 'Mayoritas siswa meminjam buku sains digital' },
+      { label: 'Opsi B', value: 'Tidak ada siswa yang mengikuti klub literasi' },
+      { label: 'Opsi C', value: 'Lebih dari separuh siswa aktif di klub literasi mingguan' },
+      { label: 'Opsi D', value: 'Akses sains digital lebih tinggi persentasenya dibanding klub mingguan' },
       { label: 'Opsi E (Opsional)', value: '' },
       { label: 'Kunci Jawaban', value: 'A,C,D', fillVal: 'ECFDF5', boldVal: true },
-      { label: 'Pembahasan (Opsional)', value: 'Nilai $x = \\{-2, -1, 0, 1, 2, 3, 4\\}$ berjumlah 7 bilangan.' },
+      { label: 'Pembahasan (Opsional)', value: '75% > 50% (A benar), 60% > 50% (C benar), dan 75% > 60% (D benar).' },
       { label: 'Tingkat Kesulitan', value: 'Sedang' }
     ]);
 
     var contoh3 = buatTabelSoalXml(3, [
-      { label: 'Bagian / Section', value: 'Bagian 2 — Literasi & Geometri' },
+      { label: 'Bagian / Section', value: 'Hari 2 — Numerasi & Geometri' },
+      { label: 'Bidang TKA (Literasi / Numerasi)', value: 'Numerasi' },
       { label: 'Tipe Soal (PG / PGK / BS)', value: 'BS' },
       { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Perhatikan sifat-sifat bangun datar segitiga dan lingkaran ($\\pi \\approx \\frac{22}{7}$).' },
       { label: 'Pertanyaan', value: 'Tentukan Benar (B) atau Salah (S) untuk setiap pernyataan berikut secara berurutan:' },

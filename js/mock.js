@@ -81,28 +81,28 @@ window.SITKA_MOCK = (function () {
         {
           id: 'PKT-GRATIS01', nama_paket: 'Latihan Reguler Numerasi & Literasi #1', mata_pelajaran: 'Penalaran Numerasi',
           deskripsi: 'Paket latihan gratis berformat ujian TKA asli untuk melatih ketepatan hitung dan pemahaman bacaan.',
-          tipe_akses: 'Gratis', harga_dasar: 0, mode_ujian: 'Latihan', durasi_total_menit: 45,
+          tipe_akses: 'Gratis', fokus_tka: 'Mix', harga_dasar: 0, mode_ujian: 'Latihan', durasi_total_menit: 45,
           sections: [{ nama: 'Bagian 1 — Penalaran Numerasi', durasi: 25 }, { nama: 'Bagian 2 — Literasi Informasi', durasi: 20 }],
           jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         },
         {
           id: 'PKT-GRATIS02', nama_paket: 'Latihan Reguler Literasi Sains SMP #2', mata_pelajaran: 'Literasi Sains',
           deskripsi: 'Soal pilihan ganda penalaran IPA berbasis data eksperimen dan grafik untuk kelas 8–9 SMP/MTs.',
-          tipe_akses: 'Gratis', harga_dasar: 0, mode_ujian: 'Latihan', durasi_total_menit: 40,
+          tipe_akses: 'Gratis', fokus_tka: 'Literasi', harga_dasar: 0, mode_ujian: 'Latihan', durasi_total_menit: 40,
           sections: [{ nama: 'Bagian 1 — Fisika & Energi', durasi: 20 }, { nama: 'Bagian 2 — Biologi & Ekosistem', durasi: 20 }],
           jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         },
         {
           id: 'PKT-PREM01', nama_paket: 'Simulasi Intensif TKA Nasional — Paket A', mata_pelajaran: 'Simulasi TKA Lengkap',
           deskripsi: 'Simulasi penuh layaknya ujian TKA asli dengan 2 section intensif, penguncian jeda 1 menit (60 detik), dan analisis skor lengkap.',
-          tipe_akses: 'Premium', harga_dasar: 50000, mode_ujian: 'Simulasi_TKA', durasi_total_menit: 120,
+          tipe_akses: 'Premium', fokus_tka: 'Mix', harga_dasar: 50000, mode_ujian: 'Simulasi_TKA', durasi_total_menit: 120,
           sections: [{ nama: 'Bagian 1 — Penalaran Matematika & Logika', durasi: 60 }, { nama: 'Bagian 2 — Literasi Sains & Bahasa', durasi: 60 }],
           jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         },
         {
           id: 'PKT-PREM02', nama_paket: 'Simulasi Intensif TKA Prediksi — Paket B', mata_pelajaran: 'Simulasi TKA Lengkap',
           deskripsi: 'Paket prediksi HOTS tingkat lanjut untuk pemantapan akhir menghadapi ujian TKA SMP/MTs.',
-          tipe_akses: 'Premium', harga_dasar: 65000, mode_ujian: 'Simulasi_TKA', durasi_total_menit: 120,
+          tipe_akses: 'Premium', fokus_tka: 'Mix', harga_dasar: 65000, mode_ujian: 'Simulasi_TKA', durasi_total_menit: 120,
           sections: [{ nama: 'Bagian 1 — Numerasi HOTS', durasi: 60 }, { nama: 'Bagian 2 — Literasi Kritis', durasi: 60 }],
           jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         }
@@ -211,11 +211,15 @@ window.SITKA_MOCK = (function () {
   }
 
   function pag(arr, page, perPage) {
-    var p = Math.max(1, Number(page) || 1);
-    var pp = Math.min(100, Math.max(1, Number(perPage) || 10));
-    var tp = Math.max(1, Math.ceil(arr.length / pp));
+    var showAll = String(perPage || '').toLowerCase() === 'all' || Number(perPage) >= 9999;
+    var p = showAll ? 1 : Math.max(1, Number(page) || 1);
+    var pp = showAll ? (arr.length || 1) : Math.min(5000, Math.max(1, Number(perPage) || 10));
+    var tp = showAll ? 1 : Math.max(1, Math.ceil(arr.length / pp));
     if (p > tp) p = tp;
-    return { items: arr.slice((p - 1) * pp, p * pp), meta: { page: p, perPage: pp, total: arr.length, totalPages: tp } };
+    return {
+      items: showAll ? arr.slice() : arr.slice((p - 1) * pp, p * pp),
+      meta: { page: p, perPage: showAll ? 'all' : pp, total: arr.length, totalPages: tp, showAll: showAll }
+    };
   }
 
   function menu(role) {
@@ -449,6 +453,7 @@ window.SITKA_MOCK = (function () {
       var pkList = db.paket.filter(function (pk) {
         if (p.status && pk.status !== p.status) return false;
         if (p.tipe && pk.tipe_akses !== p.tipe) return false;
+        if (p.fokus_tka && (pk.fokus_tka || 'Mix') !== p.fokus_tka) return false;
         if (p.mapel && pk.mata_pelajaran !== p.mapel) return false;
         if (p.jeda === 'ada' && (Number(pk.jeda_transisi_menit) || 0) <= 0) return false;
         if (p.jeda === 'tanpa' && (Number(pk.jeda_transisi_menit) || 0) > 0) return false;
@@ -457,8 +462,16 @@ window.SITKA_MOCK = (function () {
       }).map(function (pk) {
         var trx = db.transaksi.find(function (t) { return t.user_id === user.id && t.paket_id === pk.id && t.status_bayar !== 'Ditolak'; });
         var terbuka = user.role === 'admin' || pk.tipe_akses !== 'Premium' || (trx && trx.status_bayar === 'Terbuka');
+        var allSoal = db.soal.filter(function (s) { return s.paket_id === pk.id; });
+        var aktifSoal = allSoal.filter(function (s) { return s.status_aktif !== 'nonaktif'; });
+        var litN = 0, numN = 0;
+        aktifSoal.forEach(function (s) { if ((s.bidang_soal || '').toLowerCase() === 'literasi') litN++; else numN++; });
         return Object.assign({}, pk, {
-          jumlah_soal: db.soal.filter(function (s) { return s.paket_id === pk.id; }).length,
+          fokus_tka: pk.fokus_tka || 'Mix',
+          jumlah_soal: aktifSoal.length,
+          jumlah_soal_total: allSoal.length,
+          jumlah_literasi: litN,
+          jumlah_numerasi: numN,
           terbuka: terbuka,
           status_transaksi: trx ? trx.status_bayar : (pk.tipe_akses === 'Premium' ? 'Terkunci' : 'Gratis'),
           transaksi_id: trx ? trx.id : ''
@@ -467,7 +480,7 @@ window.SITKA_MOCK = (function () {
       return { ok: true, data: pag(pkList, p.page, p.perPage || 6) };
     }
     if (a === 'paket.simpan') {
-      var pkNew = Object.assign({ id: 'PKT-' + Date.now().toString().slice(-4), status: 'aktif', sections: p.sections || [{ nama: 'Bagian 1', durasi: 45 }] }, p);
+      var pkNew = Object.assign({ id: 'PKT-' + Date.now().toString().slice(-4), fokus_tka: 'Mix', status: 'aktif', sections: p.sections || [{ nama: 'Bagian 1', durasi: 45 }] }, p);
       var pidx = db.paket.findIndex(function (x) { return x.id === p.id; });
       if (pidx > -1) db.paket[pidx] = Object.assign(db.paket[pidx], pkNew); else db.paket.push(pkNew);
       save(db);
@@ -686,8 +699,8 @@ window.SITKA_MOCK = (function () {
     }
     if (a === 'ujian.mulai') {
       var pk = db.paket.find(function (x) { return x.id === p.paket_id; });
-      var soal = db.soal.filter(function (s) { return s.paket_id === p.paket_id; }).map(function (s) {
-        return { id: s.id, section_nama: s.section_nama, nomor_urut: s.nomor_urut, tipe_soal: s.tipe_soal || 'PG', pertanyaan_teks: s.pertanyaan_teks, gambar_url: s.gambar_url, opsi_a: s.opsi_a, opsi_b: s.opsi_b, opsi_c: s.opsi_c, opsi_d: s.opsi_d, opsi_e: s.opsi_e };
+      var soal = db.soal.filter(function (s) { return s.paket_id === p.paket_id && s.status_aktif !== 'nonaktif'; }).map(function (s) {
+        return { id: s.id, section_nama: s.section_nama, nomor_urut: s.nomor_urut, bidang_soal: s.bidang_soal || ((pk && pk.fokus_tka === 'Literasi') ? 'Literasi' : 'Numerasi'), tipe_soal: s.tipe_soal || 'PG', pertanyaan_teks: s.pertanyaan_teks, gambar_url: s.gambar_url, opsi_a: s.opsi_a, opsi_b: s.opsi_b, opsi_c: s.opsi_c, opsi_d: s.opsi_d, opsi_e: s.opsi_e };
       });
       var sesi = !p.mulaiBaru && db.riwayat.find(function (r) { return r.user_id === user.id && r.paket_id === p.paket_id && r.status_pengerjaan !== 'Selesai'; });
       if (!sesi) {
@@ -721,7 +734,7 @@ window.SITKA_MOCK = (function () {
     }
     if (a === 'ujian.selesai') {
       var s = db.riwayat.find(function (r) { return r.id === p.riwayat_id; });
-      var soal = db.soal.filter(function (x) { return x.paket_id === s.paket_id; });
+      var soal = db.soal.filter(function (x) { return x.paket_id === s.paket_id && x.status_aktif !== 'nonaktif'; });
       var jaw = p.jawaban || {}, benar = 0, salah = 0, kosong = 0, perSec = {};
       soal.forEach(function (q) {
         if (!perSec[q.section_nama]) perSec[q.section_nama] = { section: q.section_nama, total: 0, benar: 0 };
@@ -780,45 +793,77 @@ window.SITKA_MOCK = (function () {
       var rq = String(p.q || '').toLowerCase();
       var rdiff = String(p.tingkat_kesulitan || '');
       var rtipe = String(p.tipe || '');
-      var cards = db.paket.filter(function (pk) { return !rtipe || pk.tipe_akses === rtipe; }).map(function (pk) {
+      var rfokus = String(p.fokus_tka || '');
+      var rbidang = String(p.bidang_soal || '');
+      var rstat = String(p.status_aktif || '');
+      var cards = db.paket.filter(function (pk) {
+        if (rtipe && pk.tipe_akses !== rtipe) return false;
+        if (rfokus && (pk.fokus_tka || 'Mix') !== rfokus) return false;
+        return true;
+      }).map(function (pk) {
+        var fk = pk.fokus_tka || 'Mix';
+        var defB = fk === 'Literasi' ? 'Literasi' : 'Numerasi';
         var list = db.soal.filter(function (s) { return s.paket_id === pk.id; });
         var filtered = list.filter(function (s) {
+          var bdg = s.bidang_soal || defB;
+          var st = s.status_aktif === 'nonaktif' ? 'nonaktif' : 'aktif';
           if (rdiff && s.tingkat_kesulitan !== rdiff) return false;
+          if (rbidang && bdg !== rbidang) return false;
+          if (rstat && st !== rstat) return false;
           if (rq && (s.pertanyaan_teks + ' ' + s.section_nama + ' ' + pk.nama_paket + ' ' + pk.mata_pelajaran).toLowerCase().indexOf(rq) === -1) return false;
           return true;
         });
-        var mudah = 0, sedang = 0, sulit = 0, docs = 0, sec = {};
+        var mudah = 0, sedang = 0, sulit = 0, docs = 0, aktif = 0, nonaktif = 0, lit = 0, num = 0, sec = {};
         list.forEach(function (s) {
+          var bdg = s.bidang_soal || defB;
           if (s.tingkat_kesulitan === 'Mudah') mudah++; else if (s.tingkat_kesulitan === 'Sulit') sulit++; else sedang++;
           if (s.sumber_impor === 'Word_Docs') docs++;
+          if (s.status_aktif === 'nonaktif') nonaktif++; else aktif++;
+          if (bdg === 'Literasi') lit++; else num++;
           if (s.section_nama) sec[s.section_nama] = 1;
         });
-        return { paket_id: pk.id, nama_paket: pk.nama_paket, mata_pelajaran: pk.mata_pelajaran, tipe_akses: pk.tipe_akses, durasi_total_menit: pk.durasi_total_menit, jeda_transisi_menit: pk.jeda_transisi_menit, jumlah_soal: list.length, jumlah_cocok: filtered.length, mudah: mudah, sedang: sedang, sulit: sulit, sumber_docs: docs, jumlah_section: Object.keys(sec).length || 1 };
+        return { paket_id: pk.id, nama_paket: pk.nama_paket, mata_pelajaran: pk.mata_pelajaran, tipe_akses: pk.tipe_akses, fokus_tka: fk, durasi_total_menit: pk.durasi_total_menit, jeda_transisi_menit: pk.jeda_transisi_menit, jumlah_soal: list.length, jumlah_cocok: filtered.length, mudah: mudah, sedang: sedang, sulit: sulit, aktif: aktif, nonaktif: nonaktif, literasi: lit, numerasi: num, sumber_docs: docs, jumlah_section: Object.keys(sec).length || 1 };
       }).filter(function (c) {
-        if (!rq && !rdiff) return true;
-        return c.jumlah_cocok > 0 || (rq && !rdiff && (c.nama_paket + ' ' + c.mata_pelajaran).toLowerCase().indexOf(rq) > -1);
+        if (!rq && !rdiff && !rbidang && !rstat) return true;
+        return c.jumlah_cocok > 0 || (rq && !rdiff && !rbidang && !rstat && (c.nama_paket + ' ' + c.mata_pelajaran).toLowerCase().indexOf(rq) > -1);
       });
       return { ok: true, data: pag(cards, p.page, p.perPage || 9) };
     }
     if (a === 'soal.list') {
       var sq = String(p.q || '').toLowerCase();
       var sl = db.soal.filter(function (s) {
+        var pk0 = db.paket.find(function (x) { return x.id === s.paket_id; }) || {};
+        var bdg = s.bidang_soal || (pk0.fokus_tka === 'Literasi' ? 'Literasi' : 'Numerasi');
+        var st = s.status_aktif === 'nonaktif' ? 'nonaktif' : 'aktif';
         if (p.paket_id && s.paket_id !== p.paket_id) return false;
         if (p.tingkat_kesulitan && s.tingkat_kesulitan !== p.tingkat_kesulitan) return false;
+        if (p.bidang_soal && bdg !== p.bidang_soal) return false;
+        if (p.status_aktif && st !== p.status_aktif) return false;
         if (sq && (s.pertanyaan_teks + ' ' + s.section_nama).toLowerCase().indexOf(sq) === -1) return false;
         return true;
       }).map(function (s) {
         var pk = db.paket.find(function (x) { return x.id === s.paket_id; }) || {};
-        return Object.assign({}, s, { nama_paket: pk.nama_paket || s.paket_id });
+        var bdg = s.bidang_soal || (pk.fokus_tka === 'Literasi' ? 'Literasi' : 'Numerasi');
+        return Object.assign({}, s, { nama_paket: pk.nama_paket || s.paket_id, bidang_soal: bdg, status_aktif: s.status_aktif === 'nonaktif' ? 'nonaktif' : 'aktif' });
       });
       return { ok: true, data: pag(sl, p.page, p.perPage || 10) };
+    }
+    if (a === 'soal.setStatus') {
+      var idsS = Array.isArray(p.ids) ? p.ids : (p.id ? [p.id] : []);
+      var nextSt = p.status_aktif === 'nonaktif' ? 'nonaktif' : 'aktif';
+      var updatedS = 0;
+      db.soal.forEach(function (s) {
+        if (idsS.indexOf(s.id) > -1) { s.status_aktif = nextSt; updatedS++; }
+      });
+      save(db);
+      return { ok: true, data: { updated: updatedS, status_aktif: nextSt } };
     }
     if (a === 'soal.simpan') {
       if (p.id) {
         var sIdx = db.soal.findIndex(function (x) { return x.id === p.id; });
         if (sIdx > -1) { Object.assign(db.soal[sIdx], p); save(db); return { ok: true, data: db.soal[sIdx] }; }
       }
-      var sNew = Object.assign({ id: 'SOL-' + Date.now().toString().slice(-4), nomor_urut: db.soal.filter(function (x) { return x.paket_id === p.paket_id; }).length + 1, sumber_impor: 'Manual' }, p);
+      var sNew = Object.assign({ id: 'SOL-' + Date.now().toString().slice(-4), nomor_urut: db.soal.filter(function (x) { return x.paket_id === p.paket_id; }).length + 1, sumber_impor: 'Manual', bidang_soal: p.bidang_soal || 'Numerasi', status_aktif: p.status_aktif === 'nonaktif' ? 'nonaktif' : 'aktif' }, p);
       db.soal.push(sNew);
       save(db);
       return { ok: true, data: sNew };

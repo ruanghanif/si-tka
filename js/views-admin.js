@@ -10,6 +10,16 @@
 (function () {
   var SI = window.SI, Ikon = window.Ikon, esc = SI.esc;
 
+  function ikatPerPage(ctx, propPp, propPg) {
+    ctx.el.querySelectorAll('[data-perpage]').forEach(function (sel) {
+      sel.addEventListener('change', function (e) {
+        ctx.st[propPp || 'perPage'] = e.target.value === 'all' ? 'all' : Number(e.target.value);
+        ctx.st[propPg || 'page'] = 1;
+        SI.Router.muatUlang();
+      });
+    });
+  }
+
   // ---------- 1. ADMIN DASHBOARD ----------
   SI.Router.daftar('admin-dashboard', {
     judul: 'Ringkasan Administrator',
@@ -60,12 +70,13 @@
     muat: function () { return [['kategori.list', { page: 1, perPage: 10 }]]; },
     render: function (ctx) {
       var page = ctx.st.page || 1;
+      var pp = ctx.st.perPage || 10;
       var q = ctx.st.q || '';
       var kelompok = ctx.st.kelompok || '';
       var status = ctx.st.status || '';
       var terpilih = {};
 
-      return SI.Q('kategori.list', { page: page, perPage: 10, q: q, kelompok: kelompok, status: status }).then(function (res) {
+      return SI.Q('kategori.list', { page: page, perPage: pp, q: q, kelompok: kelompok, status: status }).then(function (res) {
         if (ctx.basi()) return;
         var rk = res.ringkasan || {};
         var warnaPreset = ['#1E3A8A', '#0F766E', '#0369A1', '#B45309', '#7C3AED', '#BE123C', '#047857', '#334155'];
@@ -262,6 +273,7 @@
             });
           });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ikatPerPage(ctx);
         });
       });
     }
@@ -279,11 +291,13 @@
       function bukaModalFormSoal(pakets, soalEdit, defaultPaketId) {
         var s = soalEdit || {
           id: '', paket_id: defaultPaketId || (pakets[0] && pakets[0].id) || '',
-          section_nama: 'Bagian 1 — Penalaran Numerasi', tipe_soal: 'PG', pertanyaan_teks: '',
+          section_nama: 'Hari 2 — Penalaran Numerasi', bidang_soal: 'Numerasi', tipe_soal: 'PG', pertanyaan_teks: '',
           opsi_a: '', opsi_b: '', opsi_c: '', opsi_d: '', opsi_e: '',
-          kunci_jawaban: 'A', tingkat_kesulitan: 'Sedang', pembahasan: ''
+          kunci_jawaban: 'A', tingkat_kesulitan: 'Sedang', status_aktif: 'aktif', pembahasan: ''
         };
         var tipeAwal = String(s.tipe_soal || 'PG').toUpperCase();
+        var bidangAwal = String(s.bidang_soal || (/literasi/i.test(s.section_nama || '') ? 'Literasi' : 'Numerasi'));
+        var statusAwal = String(s.status_aktif || 'aktif') === 'nonaktif' ? 'nonaktif' : 'aktif';
         var kunciPGK = String(s.kunci_jawaban || '').split(',').map(function (x) { return x.trim().toUpperCase(); });
         var kunciBS = String(s.kunci_jawaban || 'B,S,B,S').split(',').map(function (x) { return x.trim().toUpperCase() === 'S' ? 'S' : 'B'; });
         var simbolList = [
@@ -313,8 +327,12 @@
               '</div>' +
               '<div class="form-row-2">' +
                 '<div class="field"><label>Nama Section / Bagian</label><input class="input" id="slSec" value="' + esc(s.section_nama) + '"></div>' +
-                '<div class="field"><label>Tingkat Kesulitan</label><select class="select" id="slDiff">' + ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option' + (s.tingkat_kesulitan === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div>' +
+                '<div class="form-row-2" style="gap:8px">' +
+                  '<div class="field"><label>Bidang TKA</label><select class="select" id="slBidang"><option value="Literasi"' + (bidangAwal === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option><option value="Numerasi"' + (bidangAwal === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option></select></div>' +
+                  '<div class="field"><label>Kesulitan</label><select class="select" id="slDiff">' + ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option' + (s.tingkat_kesulitan === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div>' +
+                '</div>' +
               '</div>' +
+              '<div class="field"><label>Status Tampil Soal (Aktifkan / Nonaktifkan)</label><select class="select" id="slStatus"><option value="aktif"' + (statusAwal === 'aktif' ? ' selected' : '') + '>Aktif — Dimunculkan pada ujian murid</option><option value="nonaktif"' + (statusAwal === 'nonaktif' ? ' selected' : '') + '>Nonaktif — Disembunyikan sementara dari ujian murid</option></select></div>' +
               '<div class="field"><label>Sisip Simbol & Rumus Matematika Cepat (klik untuk menyisipkan ke kolom aktif)</label>' +
                 '<div class="math-toolbar" id="mathToolbar">' +
                   simbolList.map(function (it) { return '<button type="button" class="math-sym-btn" data-sym="' + esc(it.val) + '">' + esc(it.lbl) + '</button>'; }).join('') +
@@ -411,11 +429,13 @@
                 id: s.id || '',
                 paket_id: document.getElementById('slPaket').value,
                 section_nama: document.getElementById('slSec').value,
+                bidang_soal: document.getElementById('slBidang').value,
                 tipe_soal: tipe,
                 pertanyaan_teks: document.getElementById('slTanya').value,
                 opsi_a: opsiVals[0], opsi_b: opsiVals[1], opsi_c: opsiVals[2], opsi_d: opsiVals[3], opsi_e: opsiVals[4],
                 kunci_jawaban: kunci,
                 tingkat_kesulitan: document.getElementById('slDiff').value,
+                status_aktif: document.getElementById('slStatus').value,
                 pembahasan: document.getElementById('slBahas').value
               }).then(function () {
                 SI.Toast.ok(s.id ? 'Soal berhasil diperbarui.' : 'Soal baru berhasil disimpan.');
@@ -504,12 +524,16 @@
         var pgDet = ctx.st.pgDet || 1;
         var qDet = ctx.st.qDet || '';
         var diffDet = ctx.st.diffDet || '';
+        var bidDet = ctx.st.bidDet || '';
+        var stDet = ctx.st.stDet || '';
+        var ppDet = ctx.st.ppDet || 10;
         return Promise.all([
-          SI.Q('soal.list', { page: pgDet, perPage: 10, paket_id: pidAktif, q: qDet, tingkat_kesulitan: diffDet }),
+          SI.Q('soal.list', { page: pgDet, perPage: ppDet, paket_id: pidAktif, q: qDet, tingkat_kesulitan: diffDet, bidang_soal: bidDet, status_aktif: stDet }),
           paketsPromise
         ]).then(function (res) {
           if (ctx.basi()) return;
           var soals = res[0], pakets = res[1].items || [];
+          var rkS = soals.ringkasan || {};
           var pkObj = pakets.find(function (x) { return x.id === pidAktif; }) || { id: pidAktif, nama_paket: pidAktif, mata_pelajaran: '' };
           var terpilih = {};
 
@@ -518,7 +542,7 @@
               '<div>' +
                 '<div style="margin-bottom:6px"><button type="button" class="btn btn-secondary btn-sm" id="btnKembaliBank">' + Ikon('arrow-left', 15) + '<span>Kembali ke Daftar Card Bank Soal</span></button></div>' +
                 '<h1>' + esc(pkObj.nama_paket) + '</h1>' +
-                '<p>' + esc(pkObj.mata_pelajaran) + ' • Total <strong>' + (soals.meta ? soals.meta.total : 0) + '</strong> butir soal</p>' +
+                '<p>' + esc(pkObj.mata_pelajaran) + ' • Fokus: <b>' + esc(pkObj.fokus_tka || 'Mix') + '</b> • Aktif: <b style="color:var(--success)">' + (rkS.aktif != null ? rkS.aktif : (soals.meta ? soals.meta.total : 0)) + '</b> / ' + (rkS.total != null ? rkS.total : (soals.meta ? soals.meta.total : 0)) + ' soal</p>' +
               '</div>' +
               '<div class="page-actions">' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="btnTambahSoalDet">' + Ikon('plus', 15) + '<span>Tambah Soal</span></button>' +
@@ -528,6 +552,16 @@
             '</div>' +
             '<div class="toolbar"><div class="toolbar-group">' +
               '<input class="input input-search" id="cariSoalDet" value="' + esc(qDet) + '" placeholder="Cari soal atau bagian dalam paket ini...">' +
+              '<select class="select select-inline" id="fltBidDet">' +
+                '<option value="">Semua Bidang TKA</option>' +
+                '<option value="Literasi"' + (bidDet === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option>' +
+                '<option value="Numerasi"' + (bidDet === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option>' +
+              '</select>' +
+              '<select class="select select-inline" id="fltStDet">' +
+                '<option value="">Semua Status</option>' +
+                '<option value="aktif"' + (stDet === 'aktif' ? ' selected' : '') + '>Aktif (Tampil)</option>' +
+                '<option value="nonaktif"' + (stDet === 'nonaktif' ? ' selected' : '') + '>Nonaktif (Disembunyikan)</option>' +
+              '</select>' +
               '<select class="select select-inline" id="fltDiffDet">' +
                 '<option value="">Semua Kesulitan</option>' +
                 ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option value="' + d + '"' + (diffDet === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') +
@@ -536,16 +570,19 @@
             (soals.items.length ? (
               '<div class="bulk-bar">' +
                 '<label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer">' +
-                  '<input type="checkbox" class="soal-chk" id="chkPilihSemua" style="margin:0"> <span>Pilih semua di halaman ini (' + soals.items.length + ')</span>' +
+                  '<input type="checkbox" class="soal-chk" id="chkPilihSemua" style="margin:0"> <span>Pilih semua (' + soals.items.length + ')</span>' +
                 '</label>' +
-                '<div style="display:flex;align-items:center;gap:8px">' +
+                '<div class="act-row" style="flex-wrap:wrap">' +
                   '<span class="badge badge-info" id="lblTerpilih">0 dipilih</span>' +
-                  '<button type="button" class="btn btn-danger btn-sm" id="btnHapusTerpilih" disabled>' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button>' +
+                  '<button type="button" class="btn btn-success btn-xs" id="btnAktifTerpilih" disabled>' + Ikon('check', 13) + '<span>Aktifkan</span></button>' +
+                  '<button type="button" class="btn btn-secondary btn-xs" id="btnNonaktifTerpilih" disabled>' + Ikon('lock', 13) + '<span>Nonaktifkan</span></button>' +
+                  '<button type="button" class="btn btn-danger btn-xs" id="btnHapusTerpilih" disabled>' + Ikon('trash', 13) + '<span>Hapus Terpilih</span></button>' +
                 '</div>' +
               '</div>' +
               soals.items.map(function (s) {
                 var tp = String(s.tipe_soal || 'PG').toUpperCase();
                 var tpLabel = tp === 'PGK' ? 'PG Kompleks' : (tp === 'BS' ? 'Benar–Salah' : 'PG');
+                var isAktif = String(s.status_aktif || 'aktif') !== 'nonaktif';
                 var kunciArr = String(s.kunci_jawaban || '').toUpperCase().split(',').map(function (x) { return x.trim(); });
                 var opsiRingkas = ['A', 'B', 'C', 'D', 'E'].filter(function (k) { return !!s['opsi_' + k.toLowerCase()]; }).map(function (k, idx) {
                   var isKey = tp === 'BS' ? (kunciArr[idx] === 'B') : (kunciArr.indexOf(k) > -1);
@@ -553,20 +590,22 @@
                   return '<div style="padding:6px 10px;border-radius:7px;font-size:13px;border:1px solid ' + (isKey ? '#99F6E4' : 'var(--border)') + ';background:' + (isKey ? '#F0FDFA' : 'var(--bg)') + '">' +
                     '<strong>' + (tp === 'BS' ? (idx + 1) : k) + '.</strong> <span class="math-body">' + SI.formatMath(s['opsi_' + k.toLowerCase()]) + '</span>' + tagBs + '</div>';
                 }).join('');
-                return '<div class="soal-item-card" data-soal-wrap="' + esc(s.id) + '">' +
+                return '<div class="soal-item-card" data-soal-wrap="' + esc(s.id) + '" style="' + (!isAktif ? 'opacity:0.72;border-style:dashed' : '') + '">' +
                   '<input type="checkbox" class="soal-chk" data-chk-soal="' + esc(s.id) + '" aria-label="Pilih soal ' + s.nomor_urut + '">' +
                   '<div style="min-width:0">' +
                     '<div class="card-head" style="margin-bottom:8px;flex-wrap:wrap">' +
                       '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
                         '<span class="badge badge-info">No. ' + s.nomor_urut + '</span>' +
+                        '<span class="badge ' + (s.bidang_soal === 'Literasi' ? 'badge-info' : 'badge-warn') + '">' + esc(s.bidang_soal || 'Numerasi') + '</span>' +
                         '<span class="badge ' + (tp === 'PG' ? 'badge-neutral' : 'badge-premium') + '">' + tpLabel + '</span>' +
+                        '<span class="badge ' + (isAktif ? 'badge-ok' : 'badge-danger') + '">' + (isAktif ? 'Aktif' : 'Nonaktif') + '</span>' +
                         '<span class="badge badge-neutral">' + esc(s.section_nama) + '</span>' +
-                        '<span class="badge badge-warn">' + esc(s.tingkat_kesulitan || 'Sedang') + '</span>' +
                         '<span class="badge badge-ok">Kunci: ' + esc(s.kunci_jawaban) + '</span>' +
                       '</div>' +
-                      '<div style="display:flex;gap:6px">' +
-                        '<button type="button" class="btn btn-secondary btn-sm" data-edit-soal="' + esc(s.id) + '">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
-                        '<button type="button" class="btn btn-danger-outline btn-sm" data-hapus-soal="' + esc(s.id) + '">' + Ikon('trash', 14) + '<span>Hapus</span></button>' +
+                      '<div class="act-row">' +
+                        '<button type="button" class="btn btn-ghost btn-xs" data-tog-soal="' + esc(s.id) + '" data-cur="' + (isAktif ? 'aktif' : 'nonaktif') + '">' + (isAktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
+                        '<button type="button" class="btn btn-secondary btn-xs" data-edit-soal="' + esc(s.id) + '">' + Ikon('edit', 13) + '<span>Edit</span></button>' +
+                        '<button type="button" class="btn btn-danger-outline btn-xs" data-hapus-soal="' + esc(s.id) + '">' + Ikon('trash', 13) + '<span>Hapus</span></button>' +
                       '</div>' +
                     '</div>' +
                     '<div class="math-body" style="font-size:15px;line-height:1.65;margin-bottom:10px;white-space:pre-line">' + SI.formatMath(s.pertanyaan_teks) + '</div>' +
@@ -575,25 +614,57 @@
                   '</div>' +
                 '</div>';
               }).join('') + SI.renderPagination(soals.meta, 'soaldet')
-            ) : '<div class="empty-state"><div class="empty-ico">' + Ikon('file-text', 24) + '</div><h3>Belum Ada Soal di Paket Ini</h3><p>Tambahkan soal satuan atau impor massal dari Word/Google Docs.</p></div>');
+            ) : '<div class="empty-state"><div class="empty-ico">' + Ikon('file-text', 24) + '</div><h3>Soal Tidak Ditemukan</h3><p>Tambahkan soal satuan, impor dari Word/Docs, atau ubah filter pencarian.</p></div>');
 
           ctx.nanti(function () {
             document.getElementById('btnKembaliBank').addEventListener('click', function () {
-              ctx.st.paketAktif = ''; ctx.st.pgDet = 1; ctx.st.qDet = ''; ctx.st.diffDet = '';
+              ctx.st.paketAktif = ''; ctx.st.pgDet = 1; ctx.st.qDet = ''; ctx.st.diffDet = ''; ctx.st.bidDet = ''; ctx.st.stDet = '';
               SI.Router.muatUlang();
             });
             document.getElementById('btnTambahSoalDet').addEventListener('click', function () { bukaModalFormSoal(pakets, null, pidAktif); });
             document.getElementById('btnImporDocsDet').addEventListener('click', function () { bukaModalImporDocs(pakets, pidAktif); });
             document.getElementById('cariSoalDet').addEventListener('input', SI.debounce(function (e) { ctx.st.qDet = e.target.value; ctx.st.pgDet = 1; SI.Router.muatUlang(); }, 300));
+            document.getElementById('fltBidDet').addEventListener('change', function (e) { ctx.st.bidDet = e.target.value; ctx.st.pgDet = 1; SI.Router.muatUlang(); });
+            document.getElementById('fltStDet').addEventListener('change', function (e) { ctx.st.stDet = e.target.value; ctx.st.pgDet = 1; SI.Router.muatUlang(); });
             document.getElementById('fltDiffDet').addEventListener('change', function (e) { ctx.st.diffDet = e.target.value; ctx.st.pgDet = 1; SI.Router.muatUlang(); });
             ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.pgDet = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+            ctx.el.querySelectorAll('[data-perpage]').forEach(function (sel) {
+              sel.addEventListener('change', function (e) { ctx.st.ppDet = e.target.value === 'all' ? 'all' : Number(e.target.value); ctx.st.pgDet = 1; SI.Router.muatUlang(); });
+            });
 
             function perbaruiBulk() {
               var ids = Object.keys(terpilih).filter(function (k) { return terpilih[k]; });
               var lbl = document.getElementById('lblTerpilih'), btn = document.getElementById('btnHapusTerpilih');
+              var bAkt = document.getElementById('btnAktifTerpilih'), bNon = document.getElementById('btnNonaktifTerpilih');
               if (lbl) lbl.textContent = ids.length + ' dipilih';
-              if (btn) { btn.disabled = !ids.length; btn.innerHTML = Ikon('trash', 14) + '<span>Hapus Terpilih (' + ids.length + ')</span>'; }
+              if (bAkt) bAkt.disabled = !ids.length;
+              if (bNon) bNon.disabled = !ids.length;
+              if (btn) { btn.disabled = !ids.length; btn.innerHTML = Ikon('trash', 13) + '<span>Hapus (' + ids.length + ')</span>'; }
             }
+            var bAktM = document.getElementById('btnAktifTerpilih');
+            if (bAktM) bAktM.addEventListener('click', function () {
+              var ids = Object.keys(terpilih).filter(function (k) { return terpilih[k]; });
+              if (!ids.length) return;
+              SI.T('soal.setStatus', { ids: ids, status_aktif: 'aktif' }).then(function (r) {
+                SI.Toast.ok((r.diubah || ids.length) + ' soal diaktifkan.'); SI.Router.muatUlang();
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+            var bNonM = document.getElementById('btnNonaktifTerpilih');
+            if (bNonM) bNonM.addEventListener('click', function () {
+              var ids = Object.keys(terpilih).filter(function (k) { return terpilih[k]; });
+              if (!ids.length) return;
+              SI.T('soal.setStatus', { ids: ids, status_aktif: 'nonaktif' }).then(function (r) {
+                SI.Toast.ok((r.diubah || ids.length) + ' soal dinonaktifkan.'); SI.Router.muatUlang();
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+            ctx.el.querySelectorAll('[data-tog-soal]').forEach(function (b) {
+              b.addEventListener('click', function () {
+                var nxt = b.getAttribute('data-cur') === 'aktif' ? 'nonaktif' : 'aktif';
+                SI.T('soal.setStatus', { ids: [b.getAttribute('data-tog-soal')], status_aktif: nxt }).then(function () {
+                  SI.Toast.ok('Soal ' + (nxt === 'aktif' ? 'diaktifkan.' : 'dinonaktifkan.')); SI.Router.muatUlang();
+                }).catch(function (ex) { SI.Toast.err(ex.message); });
+              });
+            });
 
             var chkAll = document.getElementById('chkPilihSemua');
             if (chkAll) {
@@ -665,16 +736,16 @@
       }
 
       // MODE A: GRID CARD BANK SOAL RINGKAS & ELEGAN (Tampilan Utama)
-      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', diff = ctx.st.diff || '';
+      var page = ctx.st.page || 1, pp = ctx.st.perPage || 10, q = ctx.st.q || '', tipe = ctx.st.tipe || '', diff = ctx.st.diff || '', fokus = ctx.st.fokus || '';
       return Promise.all([
-        SI.Q('soal.ringkasan', { page: page, perPage: 9, q: q, tipe: tipe, tingkat_kesulitan: diff }),
+        SI.Q('soal.ringkasan', { page: page, perPage: pp, q: q, tipe: tipe, tingkat_kesulitan: diff, fokus_tka: fokus }),
         paketsPromise
       ]).then(function (res) {
         if (ctx.basi()) return;
         var ringkasan = res[0], pakets = res[1].items || [];
 
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Bank Soal & Impor Template Word / Google Docs</h1><p>Pilih kartu paket bank soal di bawah untuk melihat, mengedit, atau menghapus soal secara satuan maupun massal.</p></div>' +
+          '<div class="page-head"><div><h1>Bank Soal & Impor Template Word / Google Docs</h1><p>Pilih kartu paket untuk mengelola soal <b>Literasi (Hari 1)</b>, <b>Numerasi (Hari 2)</b>, atau <b>Simulasi Mix</b> serta mengaktifkan/menonaktifkan soal.</p></div>' +
             '<div class="page-actions">' +
               '<button type="button" class="btn btn-secondary btn-sm" id="btnTambahSoal">' + Ikon('plus', 15) + '<span>Tambah Satuan</span></button>' +
               '<button type="button" class="btn btn-primary btn-sm" id="btnImporDocs">' + Ikon('upload', 15) + '<span>Impor Template Word / Docs</span></button>' +
@@ -682,6 +753,12 @@
           '</div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariBank" value="' + esc(q) + '" placeholder="Filter nama paket, mapel, atau isi soal...">' +
+            '<select class="select select-inline" id="fltFokusBank">' +
+              '<option value="">Semua Fokus TKA</option>' +
+              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option>' +
+              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option>' +
+              '<option value="Mix"' + (fokus === 'Mix' ? ' selected' : '') + '>Mix (Simulasi)</option>' +
+            '</select>' +
             '<select class="select select-inline" id="fltTipeBank">' +
               '<option value="">Semua Akses</option>' +
               '<option value="Gratis"' + (tipe === 'Gratis' ? ' selected' : '') + '>Gratis</option>' +
@@ -695,18 +772,20 @@
           (ringkasan.items.length
             ? '<div class="grid-cards">' + ringkasan.items.map(function (c, idx) {
                 var isPrem = c.tipe_akses === 'Premium';
+                var fkBadge = c.fokus_tka === 'Literasi' ? '<span class="badge badge-info">Literasi (Hari 1)</span>' : (c.fokus_tka === 'Numerasi' ? '<span class="badge badge-warn">Numerasi (Hari 2)</span>' : '<span class="badge badge-neutral">Simulasi Mix</span>');
+                var jmlAktif = c.jumlah_aktif !== undefined ? c.jumlah_aktif : c.jumlah_soal;
                 return '<article class="bank-card anim-card anim-d' + ((idx % 4) + 1) + (isPrem ? ' premium' : '') + '" data-buka-bank="' + esc(c.paket_id) + '" tabindex="0" role="button" aria-label="Kelola bank soal ' + esc(c.nama_paket) + '">' +
                   '<div class="card-head" style="margin-bottom:0"><h3 class="card-title" title="' + esc(c.nama_paket) + '">' + esc(c.nama_paket) + '</h3>' +
                     '<span class="badge ' + (isPrem ? 'badge-premium' : 'badge-free') + '">' + esc(c.tipe_akses) + '</span></div>' +
-                  '<div class="meta-chip" style="align-self:flex-start">' + Ikon('book-open', 13) + '<span>' + esc(c.mata_pelajaran) + '</span></div>' +
+                  '<div style="display:flex;gap:6px;flex-wrap:wrap">' + fkBadge + '<span class="meta-chip">' + Ikon('book-open', 13) + '<span>' + esc(c.mata_pelajaran) + '</span></span></div>' +
                   '<div class="bank-card-count">' +
-                    '<div><div class="bank-card-num">' + c.jumlah_soal + '</div><div style="font-size:12px;color:var(--muted)">Butir Soal' + (q || diff ? (' (' + c.jumlah_cocok + ' cocok)') : '') + '</div></div>' +
+                    '<div><div class="bank-card-num">' + jmlAktif + '<span style="font-size:14px;font-weight:600;color:var(--muted)">/' + c.jumlah_soal + '</span></div><div style="font-size:12px;color:var(--muted)">Aktif / Total Soal</div></div>' +
                     '<div style="text-align:right;font-size:12px;color:var(--muted)"><div>' + c.jumlah_section + ' Bagian</div><div>Jeda ' + ((c.jeda_transisi_menit === undefined || c.jeda_transisi_menit === '') ? 1 : c.jeda_transisi_menit) + ' mnt</div></div>' +
                   '</div>' +
                   '<div class="bank-card-pills">' +
-                    '<span class="meta-chip">Mudah: ' + c.mudah + '</span>' +
-                    '<span class="meta-chip">Sedang: ' + c.sedang + '</span>' +
-                    '<span class="meta-chip">Sulit: ' + c.sulit + '</span>' +
+                    '<span class="meta-chip">Lit: ' + (c.jumlah_literasi || 0) + '</span>' +
+                    '<span class="meta-chip">Num: ' + (c.jumlah_numerasi || 0) + '</span>' +
+                    '<span class="meta-chip">Aktif: ' + jmlAktif + '</span>' +
                   '</div>' +
                   '<div class="card-foot" style="margin-top:auto">' +
                     '<span class="field-hint">' + (c.sumber_docs ? (c.sumber_docs + ' impor Word/Docs') : 'Input manual') + '</span>' +
@@ -720,9 +799,13 @@
           document.getElementById('btnTambahSoal').addEventListener('click', function () { bukaModalFormSoal(pakets, null, ''); });
           document.getElementById('btnImporDocs').addEventListener('click', function () { bukaModalImporDocs(pakets, ''); });
           document.getElementById('cariBank').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltFokusBank').addEventListener('change', function (e) { ctx.st.fokus = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltTipeBank').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltDiffBank').addEventListener('change', function (e) { ctx.st.diff = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ctx.el.querySelectorAll('[data-perpage]').forEach(function (sel) {
+            sel.addEventListener('change', function (e) { ctx.st.perPage = e.target.value === 'all' ? 'all' : Number(e.target.value); ctx.st.page = 1; SI.Router.muatUlang(); });
+          });
           ctx.el.querySelectorAll('[data-buka-bank]').forEach(function (card) {
             var buka = function () {
               ctx.st.paketAktif = card.getAttribute('data-buka-bank');
@@ -746,17 +829,23 @@
     kerangka: 'tabel',
     muat: function () { return [['paket.list', { page: 1, perPage: 10 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', status = ctx.st.status || '', jeda = ctx.st.jeda || '', mapel = ctx.st.mapel || '';
-      return SI.Q('paket.list', { page: page, perPage: 10, q: q, tipe: tipe, status: status, jeda: jeda, mapel: mapel }).then(function (res) {
+      var page = ctx.st.page || 1, pp = ctx.st.perPage || 10, q = ctx.st.q || '', tipe = ctx.st.tipe || '', status = ctx.st.status || '', jeda = ctx.st.jeda || '', mapel = ctx.st.mapel || '', fokus = ctx.st.fokus || '';
+      return SI.Q('paket.list', { page: page, perPage: pp, q: q, tipe: tipe, status: status, jeda: jeda, mapel: mapel, fokus_tka: fokus }).then(function (res) {
         if (ctx.basi()) return;
         var terpilih = {};
 
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda Transisi</h1><p>Atur akses Gratis/Premium, harga dasar, durasi ujian, jeda antar-section (default 1 menit / 60 detik), serta kelola paket secara massal.</p></div>' +
+          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda Transisi</h1><p>Atur paket khusus <b>Literasi (Hari 1)</b>, <b>Numerasi (Hari 2)</b>, atau <b>Simulasi Mix</b> beserta jeda antar-section.</p></div>' +
             '<div class="page-actions"><button type="button" class="btn btn-primary btn-sm" id="btnTambahPaket">' + Ikon('plus', 15) + '<span>Buat Paket Baru</span></button></div>' +
           '</div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariPkAdm" value="' + esc(q) + '" placeholder="Cari nama paket atau mata pelajaran...">' +
+            '<select class="select select-inline" id="fltFokusPkAdm">' +
+              '<option value="">Semua Fokus TKA</option>' +
+              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option>' +
+              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option>' +
+              '<option value="Mix"' + (fokus === 'Mix' ? ' selected' : '') + '>Simulasi Mix</option>' +
+            '</select>' +
             '<select class="select select-inline" id="fltMapelPkAdm">' +
               SI.renderOpsiKategori(mapel, 'Semua Kategori/Mapel') +
             '</select>' +
@@ -786,13 +875,16 @@
                 '<button type="button" class="btn btn-danger btn-sm" id="btnHapusPkMassal" disabled>' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button>' +
               '</div>' +
             '</div>' +
-            '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:38px"></th><th>Nama Paket</th><th>Akses</th><th>Harga</th><th>Soal</th><th>Jeda Transisi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
+            '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:38px"></th><th>Nama Paket</th><th>Fokus TKA</th><th>Akses</th><th>Harga</th><th>Soal</th><th>Jeda Transisi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
               res.items.map(function (pk) {
+                var fk = pk.fokus_tka || 'Mix';
+                var fkCls = fk === 'Literasi' ? 'badge-info' : (fk === 'Numerasi' ? 'badge-warn' : 'badge-neutral');
                 return '<tr><td><input type="checkbox" class="soal-chk" data-chk-pk="' + esc(pk.id) + '" aria-label="Pilih paket ' + esc(pk.nama_paket) + '"></td>' +
                   '<td class="td-trunc"><strong>' + esc(pk.nama_paket) + '</strong><div style="font-size:12px;color:var(--muted)">' + esc(pk.mata_pelajaran) + '</div></td>' +
+                  '<td><span class="badge ' + fkCls + '">' + esc(fk) + '</span></td>' +
                   '<td><span class="badge ' + (pk.tipe_akses === 'Premium' ? 'badge-premium' : 'badge-free') + '">' + esc(pk.tipe_akses) + '</span></td>' +
                   '<td class="mono">' + (pk.tipe_akses === 'Premium' ? SI.formatRupiah(pk.harga_dasar) : 'Gratis') + '</td>' +
-                  '<td class="mono">' + (pk.jumlah_soal || 0) + '</td>' +
+                  '<td class="mono">' + (pk.jumlah_soal || 0) + (pk.jumlah_total_soal && pk.jumlah_total_soal !== pk.jumlah_soal ? '/' + pk.jumlah_total_soal : '') + '</td>' +
                   '<td><span class="badge badge-info">' + (pk.jeda_transisi_menit || 0) + ' mnt (' + esc(pk.cakupan_jeda || 'antar_section') + ')</span></td>' +
                   '<td><span class="badge ' + (pk.status === 'aktif' ? 'badge-ok' : 'badge-neutral') + '">' + esc(pk.status || 'aktif') + '</span></td>' +
                   '<td style="white-space:nowrap"><div style="display:inline-flex;gap:6px">' +
@@ -836,7 +928,10 @@
               '<form id="formPaket">' +
                 '<div class="form-row-2">' +
                   '<div class="field"><label>Nama Paket</label><input class="input" id="pkNama" value="' + esc(pk.nama_paket) + '" required></div>' +
-                  '<div class="field"><label>Mata Pelajaran / Kategori</label><select class="select" id="pkMapel">' + SI.renderOpsiKategori(pk.mata_pelajaran) + '</select></div>' +
+                  '<div class="form-row-2" style="gap:8px">' +
+                    '<div class="field"><label>Fokus TKA (Standar Ujian)</label><select class="select" id="pkFokus"><option value="Literasi"' + (pk.fokus_tka === 'Literasi' ? ' selected' : '') + '>Literasi Saja (Hari 1)</option><option value="Numerasi"' + (pk.fokus_tka === 'Numerasi' ? ' selected' : '') + '>Numerasi Saja (Hari 2)</option><option value="Mix"' + ((!pk.fokus_tka || pk.fokus_tka === 'Mix') ? ' selected' : '') + '>Mix / Simulasi Lengkap</option></select></div>' +
+                    '<div class="field"><label>Mata Pelajaran / Kategori</label><select class="select" id="pkMapel">' + SI.renderOpsiKategori(pk.mata_pelajaran) + '</select></div>' +
+                  '</div>' +
                 '</div>' +
                 '<div class="field"><label>Deskripsi Ringkas</label><textarea class="textarea" id="pkDesk">' + esc(pk.deskripsi) + '</textarea></div>' +
                 '<div class="form-row-2">' +
@@ -861,6 +956,7 @@
                 e.preventDefault();
                 SI.T('paket.simpan', {
                   id: pk.id || '', nama_paket: document.getElementById('pkNama').value, mata_pelajaran: document.getElementById('pkMapel').value,
+                  fokus_tka: document.getElementById('pkFokus').value,
                   deskripsi: document.getElementById('pkDesk').value, tipe_akses: document.getElementById('pkTipe').value,
                   harga_dasar: Number(document.getElementById('pkHarga').value), durasi_total_menit: Number(document.getElementById('pkDurasi').value),
                   jeda_transisi_menit: Number(document.getElementById('pkJeda').value), cakupan_jeda: document.getElementById('pkCakupan').value,
@@ -879,6 +975,7 @@
         ctx.nanti(function () {
           document.getElementById('btnTambahPaket').addEventListener('click', function () { bukaFormPaket(); });
           document.getElementById('cariPkAdm').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltFokusPkAdm').addEventListener('change', function (e) { ctx.st.fokus = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltMapelPkAdm').addEventListener('change', function (e) { ctx.st.mapel = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltTipePk').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltStatusPk').addEventListener('change', function (e) { ctx.st.status = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
@@ -920,6 +1017,7 @@
             });
           });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ikatPerPage(ctx);
         });
       });
     }
@@ -933,10 +1031,10 @@
     muat: function () { return [['bayar.listAdmin', { page: 1, perPage: 10 }], ['bayar.metodeGet', {}]]; },
     render: function (ctx) {
       var modeTab = ctx.st.modeTab || 'transaksi'; // 'transaksi' | 'metode'
-      var page = ctx.st.page || 1, status = ctx.st.status || '', q = ctx.st.q || '';
+      var page = ctx.st.page || 1, pp = ctx.st.perPage || 10, status = ctx.st.status || '', q = ctx.st.q || '';
 
       return Promise.all([
-        SI.Q('bayar.listAdmin', { page: page, perPage: 10, status: status, q: q }),
+        SI.Q('bayar.listAdmin', { page: page, perPage: pp, status: status, q: q }),
         SI.Q('bayar.metodeGet', {}),
         SI.Q('admin.users', { page: 1, perPage: 100, role: 'murid' }),
         SI.Q('paket.list', { page: 1, perPage: 50, tipe: 'Premium' }),
@@ -1231,6 +1329,7 @@
           document.getElementById('fltStTrx').addEventListener('change', function (e) { ctx.st.status = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           ctx.el.querySelectorAll('[data-sel-trx]').forEach(function (tr) { tr.addEventListener('click', function () { ctx.st.selId = tr.getAttribute('data-sel-trx'); SI.Router.muatUlang(); }); });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ikatPerPage(ctx);
 
           function updateBulkTrx() {
             var ids = Object.keys(terpilihTrx).filter(function (k) { return terpilihTrx[k]; });
@@ -1336,8 +1435,8 @@
     kerangka: 'tabel',
     muat: function () { return [['admin.laporan', { page: 1, perPage: 15 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, q = ctx.st.q || '';
-      return SI.Q('admin.laporan', { page: page, perPage: 15, q: q }).then(function (res) {
+      var page = ctx.st.page || 1, pp = ctx.st.perPage || 10, q = ctx.st.q || '';
+      return SI.Q('admin.laporan', { page: page, perPage: pp, q: q }).then(function (res) {
         if (ctx.basi()) return;
         ctx.el.innerHTML =
           '<div class="page-head"><div><h1>Laporan Statistik & Rekap Nilai Lengkap</h1><p>Filter, pantau distribusi nilai seluruh murid, serta unduh ke Excel/CSV atau cetak PDF.</p></div>' +
@@ -1361,6 +1460,7 @@
         ctx.nanti(function () {
           document.getElementById('cariLap').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ikatPerPage(ctx);
           document.getElementById('btnEksporExcel').addEventListener('click', function () {
             SI.Q('admin.laporan', { q: q, exportAll: true }, { paksa: true }).then(function (allRes) {
               var rows = (allRes.all_for_export || allRes.items || []).map(function (r) {
@@ -1382,13 +1482,14 @@
     muat: function () { return [['materi.list', { page: 1, perPage: 10 }]]; },
     render: function (ctx) {
       var page = ctx.st.page || 1;
+      var pp = ctx.st.perPage || 10;
       var q = ctx.st.q || '';
       var mapel = ctx.st.mapel || '';
       var status = ctx.st.status || '';
       var tipe = ctx.st.tipe || '';
       var terpilih = {};
 
-      return SI.Q('materi.list', { page: page, perPage: 10, q: q, mapel: mapel, status: status, tipe_lampiran: tipe }).then(function (res) {
+      return SI.Q('materi.list', { page: page, perPage: pp, q: q, mapel: mapel, status: status, tipe_lampiran: tipe }).then(function (res) {
         if (ctx.basi()) return;
 
         function bukaModalMateri(item) {
@@ -1635,6 +1736,7 @@
             });
           });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ikatPerPage(ctx);
         });
       });
     }
@@ -1648,6 +1750,7 @@
     muat: function () { return [['admin.users', { page: 1, perPage: 10 }]]; },
     render: function (ctx) {
       var page = ctx.st.page || 1;
+      var pp = ctx.st.perPage || 10;
       var q = ctx.st.q || '';
       var kelas = ctx.st.kelas || '';
       var status = ctx.st.status || '';
@@ -1657,7 +1760,7 @@
       var terpilih = {};
 
       return SI.Q('admin.users', {
-        page: page, perPage: 10, q: q, kelas: kelas, status_aktif: status, auth_provider: provider, role: roleFlt
+        page: page, perPage: pp, q: q, kelas: kelas, status_aktif: status, auth_provider: provider, role: roleFlt
       }).then(function (res) {
         if (ctx.basi()) return;
         var rk = res.ringkasan || {};
@@ -2007,6 +2110,7 @@
             });
           });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+          ikatPerPage(ctx);
         });
       });
     }
