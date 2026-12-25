@@ -15,7 +15,7 @@ window.SITKA_MOCK = (function () {
         APP_URL: location.origin + location.pathname,
         WA_ADMIN_KONTAK: '081234567890',
         INFO_PEMBAYARAN: 'Pindai QRIS unik Anda sesuai nominal tertera, lalu unggah tangkapan layar bukti transfer.',
-        JEDA_DEFAULT_MENIT: '60',
+        JEDA_DEFAULT_MENIT: '1',
         NOTIF_WA_AKTIF: 'YA',
         NOTIF_EMAIL_AKTIF: 'YA',
         PENDAFTARAN_BUKA: 'YA',
@@ -83,28 +83,28 @@ window.SITKA_MOCK = (function () {
           deskripsi: 'Paket latihan gratis berformat ujian TKA asli untuk melatih ketepatan hitung dan pemahaman bacaan.',
           tipe_akses: 'Gratis', harga_dasar: 0, mode_ujian: 'Latihan', durasi_total_menit: 45,
           sections: [{ nama: 'Bagian 1 — Penalaran Numerasi', durasi: 25 }, { nama: 'Bagian 2 — Literasi Informasi', durasi: 20 }],
-          jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
+          jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         },
         {
           id: 'PKT-GRATIS02', nama_paket: 'Latihan Reguler Literasi Sains SMP #2', mata_pelajaran: 'Literasi Sains',
           deskripsi: 'Soal pilihan ganda penalaran IPA berbasis data eksperimen dan grafik untuk kelas 8–9 SMP/MTs.',
           tipe_akses: 'Gratis', harga_dasar: 0, mode_ujian: 'Latihan', durasi_total_menit: 40,
           sections: [{ nama: 'Bagian 1 — Fisika & Energi', durasi: 20 }, { nama: 'Bagian 2 — Biologi & Ekosistem', durasi: 20 }],
-          jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
+          jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         },
         {
           id: 'PKT-PREM01', nama_paket: 'Simulasi Intensif TKA Nasional — Paket A', mata_pelajaran: 'Simulasi TKA Lengkap',
-          deskripsi: 'Simulasi penuh layaknya ujian TKA asli dengan 2 section intensif, penguncian jeda 60 menit, dan analisis skor lengkap.',
+          deskripsi: 'Simulasi penuh layaknya ujian TKA asli dengan 2 section intensif, penguncian jeda 1 menit (60 detik), dan analisis skor lengkap.',
           tipe_akses: 'Premium', harga_dasar: 50000, mode_ujian: 'Simulasi_TKA', durasi_total_menit: 120,
           sections: [{ nama: 'Bagian 1 — Penalaran Matematika & Logika', durasi: 60 }, { nama: 'Bagian 2 — Literasi Sains & Bahasa', durasi: 60 }],
-          jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
+          jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         },
         {
           id: 'PKT-PREM02', nama_paket: 'Simulasi Intensif TKA Prediksi — Paket B', mata_pelajaran: 'Simulasi TKA Lengkap',
           deskripsi: 'Paket prediksi HOTS tingkat lanjut untuk pemantapan akhir menghadapi ujian TKA SMP/MTs.',
           tipe_akses: 'Premium', harga_dasar: 65000, mode_ujian: 'Simulasi_TKA', durasi_total_menit: 120,
           sections: [{ nama: 'Bagian 1 — Numerasi HOTS', durasi: 60 }, { nama: 'Bagian 2 — Literasi Kritis', durasi: 60 }],
-          jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
+          jeda_transisi_menit: 1, cakupan_jeda: 'antar_section', acak_soal: 'FALSE', status: 'aktif'
         }
       ],
       soal: [
@@ -705,10 +705,11 @@ window.SITKA_MOCK = (function () {
     if (a === 'ujian.masukJeda') {
       var s = db.riwayat.find(function (r) { return r.id === p.riwayat_id; });
       var pk = db.paket.find(function (x) { return x.id === s.paket_id; });
-      var mnt = Number(pk.jeda_transisi_menit) || 60;
-      s.status_pengerjaan = 'Dalam_Jeda';
+      var rawJ = pk && pk.jeda_transisi_menit;
+      var mnt = (rawJ === undefined || rawJ === null || rawJ === '') ? (Number(db.pengaturan.JEDA_DEFAULT_MENIT) || 1) : Math.max(0, Number(rawJ) || 0);
+      s.status_pengerjaan = mnt > 0 ? 'Dalam_Jeda' : 'Sedang_Berjalan';
       s.section_aktif = p.next_section || 0;
-      s.waktu_jeda_berakhir = new Date(Date.now() + mnt * 60000).toISOString();
+      s.waktu_jeda_berakhir = mnt > 0 ? new Date(Date.now() + Math.round(mnt * 60000)).toISOString() : '';
       s.jawaban = p.jawaban || {}; s.ragu = p.ragu || {};
       save(db);
       return { ok: true, data: { sesi: s, jeda_menit: mnt, waktu_jeda_berakhir: s.waktu_jeda_berakhir } };
@@ -980,6 +981,15 @@ window.SITKA_MOCK = (function () {
     if (a === 'admin.rahasiaSimpan') {
       Object.assign(db.rahasia, p.rahasia || {});
       Object.assign(db.pengaturan, p.pengaturan || {});
+      if (p.terapkan_jeda_semua && p.pengaturan) {
+        if (p.pengaturan.JEDA_DEFAULT_MENIT !== undefined) {
+          var jb = Math.max(0, Number(p.pengaturan.JEDA_DEFAULT_MENIT) || 0);
+          db.paket.forEach(function (pk) { pk.jeda_transisi_menit = jb; });
+        }
+        if (p.pengaturan.CAKUPAN_JEDA_DEFAULT) {
+          db.paket.forEach(function (pk) { pk.cakupan_jeda = p.pengaturan.CAKUPAN_JEDA_DEFAULT; });
+        }
+      }
       save(db);
       return { ok: true, data: { berhasil: true } };
     }

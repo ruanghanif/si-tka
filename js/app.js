@@ -43,9 +43,14 @@
       if (SI.Sesi.token && document.visibilityState === 'visible' && (!SI.Router.aktif || SI.Router.aktif.id !== 'ujian')) {
         SI.API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
           if (SI.Sesi.boot && SI.hashData(b) !== SI.hashData(SI.Sesi.boot)) {
+            var pengUbah = JSON.stringify(b.pengaturan || {}) !== JSON.stringify(SI.Sesi.boot.pengaturan || {});
             SI.Sesi.terapkanBoot(b);
             var dot = document.getElementById('bellDot');
             if (dot && b.notif_belum) dot.textContent = b.notif_belum;
+            if (pengUbah) {
+              SI.Data.hapusSemua();
+              SI.Router.segarkanDiam();
+            }
           }
         }).catch(function () {});
       }

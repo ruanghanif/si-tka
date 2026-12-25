@@ -241,7 +241,7 @@
               '<div class="hero-points">' +
                 '<div class="hero-point"><div class="kpi-ico teal">' + Ikon('book-open', 18) + '</div><div><strong>Materi & Latihan Gratis</strong><span>Akses terbuka setelah daftar akun</span></div></div>' +
                 '<div class="hero-point"><div class="kpi-ico amber">' + Ikon('lock', 18) + '</div><div><strong>Simulasi Intensif TKA</strong><span>QRIS unik & Kode Khusus Admin</span></div></div>' +
-                '<div class="hero-point"><div class="kpi-ico">' + Ikon('hourglass', 18) + '</div><div><strong>Mode Ujian TKA Asli</strong><span>Timer, ragu-ragu & jeda 60 menit</span></div></div>' +
+                '<div class="hero-point"><div class="kpi-ico">' + Ikon('hourglass', 18) + '</div><div><strong>Mode Ujian TKA Asli</strong><span>Timer, ragu-ragu & jeda 1 menit (60 detik)</span></div></div>' +
                 '<div class="hero-point"><div class="kpi-ico slate">' + Ikon('trending-up', 18) + '</div><div><strong>Analisis & Rapor PDF</strong><span>Grafik progres & pembahasan rinci</span></div></div>' +
               '</div>' +
             '</div>' +

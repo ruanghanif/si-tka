@@ -10,6 +10,29 @@
 (function () {
   var SI = window.SI, Ikon = window.Ikon, esc = SI.esc;
 
+  function ambilJedaMenit(pk) {
+    var raw = pk ? pk.jeda_transisi_menit : undefined;
+    if (raw !== undefined && raw !== null && String(raw).trim() !== '' && !isNaN(Number(raw))) {
+      return Math.max(0, Number(raw));
+    }
+    var def = SI.Sesi.boot && SI.Sesi.boot.pengaturan && SI.Sesi.boot.pengaturan.JEDA_DEFAULT_MENIT;
+    return (def !== undefined && String(def).trim() !== '' && !isNaN(Number(def))) ? Math.max(0, Number(def)) : 1;
+  }
+  function labelJedaPendek(menit) {
+    var m = Number(menit) || 0;
+    if (m <= 0) return 'Tanpa Jeda';
+    if (m === 1) return 'Jeda 1m (60d)';
+    if (m < 1) return 'Jeda ' + Math.round(m * 60) + 'd';
+    return 'Jeda ' + m + 'm';
+  }
+  function labelJedaPanjang(menit) {
+    var m = Number(menit) || 0;
+    if (m <= 0) return '0 detik';
+    if (m === 1) return '1 menit (60 detik)';
+    if (m < 1) return Math.round(m * 60) + ' detik';
+    return m + ' menit';
+  }
+
   // Helper kartu paket proporsional anti-overflow & anti-wrap
   function renderPaketCard(pk) {
     var isPrem = pk.tipe_akses === 'Premium';
@@ -29,7 +52,7 @@
       '<div class="card-meta">' +
         '<span class="meta-chip">' + Ikon('file-text', 13) + '<span>' + (pk.jumlah_soal || 0) + ' Soal</span></span>' +
         '<span class="meta-chip">' + Ikon('clock', 13) + '<span>' + (pk.durasi_total_menit || 60) + ' Mnt</span></span>' +
-        '<span class="meta-chip">' + Ikon('hourglass', 13) + '<span>Jeda ' + (pk.jeda_transisi_menit || 60) + 'm</span></span>' +
+        '<span class="meta-chip">' + Ikon('hourglass', 13) + '<span>' + labelJedaPendek(ambilJedaMenit(pk)) + '</span></span>' +
       '</div>' +
       '<div class="card-foot">' +
         '<span class="meta-chip" style="background:transparent;padding-left:0;font-weight:700;color:var(--primary)">' + (isPrem ? SI.formatRupiah(pk.harga_dasar) : 'Akses Gratis') + '</span>' +
@@ -172,8 +195,8 @@
       var page = ctx.st.page || 1;
       var tipe = ctx.st.tipe || '';
       return Promise.all([
-        SI.Q('murid.dashboard', {}),
-        SI.Q('paket.list', { page: page, perPage: 6, tipe: tipe })
+        SI.Q('murid.dashboard', {}, { ttl: 10000 }),
+        SI.Q('paket.list', { page: page, perPage: 6, tipe: tipe }, { ttl: 5000 })
       ]).then(function (res) {
         if (ctx.basi()) return;
         var dash = res[0], pakets = res[1];
@@ -341,7 +364,7 @@
     muat: function () { return [['paket.list', { page: 1, perPage: 6 }]]; },
     render: function (ctx) {
       var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', mapel = ctx.st.mapel || '';
-      return SI.Q('paket.list', { page: page, perPage: 6, q: q, tipe: tipe, mapel: mapel }).then(function (res) {
+      return SI.Q('paket.list', { page: page, perPage: 6, q: q, tipe: tipe, mapel: mapel }, { ttl: 5000 }).then(function (res) {
         if (ctx.basi()) return;
         ctx.el.innerHTML =
           '<div class="page-head"><div><h1>Ruang Latihan & Simulasi Intensif TKA</h1><p>Pilih paket latihan gratis atau buka gembok Simulasi Intensif TKA dengan Kode Khusus.</p></div></div>' +
@@ -509,8 +532,10 @@
 
         function gambarLayarJeda(akhirIso, totalMenit) {
           hentikanTimerUjian();
+          var totalMnt = (totalMenit === undefined || totalMenit === null || totalMenit === '') ? 1 : Math.max(0, Number(totalMenit) || 0);
           var targetMs = new Date(akhirIso).getTime();
-          var totalMs = Math.max(1, (totalMenit || 60) * 60000);
+          var totalMs = Math.max(1000, Math.round(totalMnt * 60000));
+          var sisaAwal = Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
           var nextNama = sectionNames[secIdx] || ('Bagian ' + (secIdx + 1));
 
           ctx.el.innerHTML =
@@ -519,8 +544,8 @@
                 '<div class="kpi-ico amber" style="width:56px;height:56px;margin:0 auto 14px;border-radius:16px">' + Ikon('hourglass', 28) + '</div>' +
                 '<span class="badge badge-warn" style="margin-bottom:10px">MODE UJIAN TKA ASLI • NAVIGASI TERKUNCI</span>' +
                 '<h1 style="margin:0 0 8px;font-size:22px">Jeda Waktu Transisi Antar-Bagian</h1>' +
-                '<p style="margin:0;color:var(--muted);font-size:14px">Sesuai prosedur ujian TKA asli, terdapat jeda waktu <strong>' + (totalMenit || 60) + ' menit</strong> sebelum memasuki soal/section berikutnya. Progres Anda sudah tersimpan aman di server.</p>' +
-                '<div class="break-clock" id="jedaClock">00:59:59</div>' +
+                '<p style="margin:0;color:var(--muted);font-size:14px">Sesuai prosedur ujian TKA asli, terdapat jeda waktu <strong>' + labelJedaPanjang(totalMnt) + '</strong> sebelum memasuki soal/section berikutnya. Progres Anda sudah tersimpan aman di server.</p>' +
+                '<div class="break-clock" id="jedaClock">' + formatJam(sisaAwal) + '</div>' +
                 '<div class="prog-bar"><i id="jedaProg" style="width:0%"></i></div>' +
                 '<div class="card" style="background:var(--bg);margin-bottom:16px;padding:12px 14px;font-size:13.5px">' +
                   '<strong>Berikutnya:</strong> ' + esc(nextNama) +
@@ -641,7 +666,7 @@
                     (isLastQ
                       ? (isLastSec
                         ? '<button type="button" class="btn btn-success" id="btnFinishSec">' + Ikon('check', 16) + '<span>Kumpulkan Jawaban</span></button>'
-                        : '<button type="button" class="btn btn-primary" id="btnNextSec"><span>Lanjut Bagian Berikutnya (Jeda ' + (paket.jeda_transisi_menit || 60) + 'm)</span>' + Ikon('arrow-right', 16) + '</button>')
+                        : '<button type="button" class="btn btn-primary" id="btnNextSec"><span>Lanjut Bagian Berikutnya (' + labelJedaPendek(ambilJedaMenit(paket)) + ')</span>' + Ikon('arrow-right', 16) + '</button>')
                       : '<button type="button" class="btn btn-primary" id="btnNextQ"><span>Soal Berikutnya</span>' + Ikon('arrow-right', 16) + '</button>') +
                   '</div>' +
                 '</section>' +
@@ -753,7 +778,7 @@
 
         ctx.nanti(function () {
           if (sesi.status_pengerjaan === 'Dalam_Jeda' && sesi.waktu_jeda_berakhir) {
-            gambarLayarJeda(sesi.waktu_jeda_berakhir, paket.jeda_transisi_menit || 60);
+            gambarLayarJeda(sesi.waktu_jeda_berakhir, ambilJedaMenit(paket));
           } else {
             gambarUjian();
           }

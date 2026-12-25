@@ -701,7 +701,7 @@
                   '<div class="meta-chip" style="align-self:flex-start">' + Ikon('book-open', 13) + '<span>' + esc(c.mata_pelajaran) + '</span></div>' +
                   '<div class="bank-card-count">' +
                     '<div><div class="bank-card-num">' + c.jumlah_soal + '</div><div style="font-size:12px;color:var(--muted)">Butir Soal' + (q || diff ? (' (' + c.jumlah_cocok + ' cocok)') : '') + '</div></div>' +
-                    '<div style="text-align:right;font-size:12px;color:var(--muted)"><div>' + c.jumlah_section + ' Bagian</div><div>Jeda ' + (c.jeda_transisi_menit || 60) + ' mnt</div></div>' +
+                    '<div style="text-align:right;font-size:12px;color:var(--muted)"><div>' + c.jumlah_section + ' Bagian</div><div>Jeda ' + ((c.jeda_transisi_menit === undefined || c.jeda_transisi_menit === '') ? 1 : c.jeda_transisi_menit) + ' mnt</div></div>' +
                   '</div>' +
                   '<div class="bank-card-pills">' +
                     '<span class="meta-chip">Mudah: ' + c.mudah + '</span>' +
@@ -752,7 +752,7 @@
         var terpilih = {};
 
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda 60 Menit</h1><p>Atur akses Gratis/Premium, harga dasar, durasi ujian, jeda transisi, serta kelola paket secara massal.</p></div>' +
+          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda Transisi</h1><p>Atur akses Gratis/Premium, harga dasar, durasi ujian, jeda antar-section (default 1 menit / 60 detik), serta kelola paket secara massal.</p></div>' +
             '<div class="page-actions"><button type="button" class="btn btn-primary btn-sm" id="btnTambahPaket">' + Ikon('plus', 15) + '<span>Buat Paket Baru</span></button></div>' +
           '</div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
@@ -825,7 +825,10 @@
 
         function bukaFormPaket(pk) {
           var defKat = (SI.kategoriList()[0] && SI.kategoriList()[0].nama_kategori) || 'Simulasi TKA Lengkap';
-          pk = pk || { nama_paket: '', mata_pelajaran: defKat, deskripsi: '', tipe_akses: 'Premium', harga_dasar: 50000, durasi_total_menit: 120, jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', status: 'aktif' };
+          var jedaDef = (SI.Sesi.boot && SI.Sesi.boot.pengaturan && SI.Sesi.boot.pengaturan.JEDA_DEFAULT_MENIT !== undefined && SI.Sesi.boot.pengaturan.JEDA_DEFAULT_MENIT !== '') ? Number(SI.Sesi.boot.pengaturan.JEDA_DEFAULT_MENIT) : 1;
+          var cakDef = (SI.Sesi.boot && SI.Sesi.boot.pengaturan && SI.Sesi.boot.pengaturan.CAKUPAN_JEDA_DEFAULT) || 'antar_section';
+          pk = pk || { nama_paket: '', mata_pelajaran: defKat, deskripsi: '', tipe_akses: 'Premium', harga_dasar: 50000, durasi_total_menit: 120, jeda_transisi_menit: jedaDef, cakupan_jeda: cakDef, status: 'aktif' };
+          var jedaVal = (pk.jeda_transisi_menit === undefined || pk.jeda_transisi_menit === '') ? jedaDef : Number(pk.jeda_transisi_menit);
           SI.Modal.buka({
             judul: pk.id ? 'Edit Paket Latihan' : 'Buat Paket Latihan / Simulasi TKA',
             besar: true,
@@ -844,7 +847,7 @@
                   '<strong style="display:block;margin-bottom:8px">Pengaturan Ujian TKA Asli & Jeda Transisi</strong>' +
                   '<div class="form-row-2">' +
                     '<div class="field" style="margin-bottom:0"><label>Durasi Total (Menit)</label><input class="input" id="pkDurasi" type="number" value="' + (pk.durasi_total_menit || 90) + '"></div>' +
-                    '<div class="field" style="margin-bottom:0"><label>Jeda Transisi (Menit)</label><input class="input" id="pkJeda" type="number" value="' + (pk.jeda_transisi_menit === undefined ? 60 : pk.jeda_transisi_menit) + '"></div>' +
+                    '<div class="field" style="margin-bottom:0"><label>Jeda Transisi (Menit — 1 = 60 detik)</label><input class="input" id="pkJeda" type="number" step="any" min="0" value="' + jedaVal + '"><span class="field-hint">Default: 1 menit (60 detik). Ketik 0 tanpa jeda, atau 0.5 = 30 detik.</span></div>' +
                   '</div>' +
                   '<div class="form-row-2" style="margin-top:10px">' +
                     '<div class="field" style="margin-bottom:0"><label>Cakupan Jeda Waktu</label><select class="select" id="pkCakupan"><option value="antar_section"' + (pk.cakupan_jeda === 'antar_section' ? ' selected' : '') + '>Antar Section / Bagian</option><option value="antar_soal"' + (pk.cakupan_jeda === 'antar_soal' ? ' selected' : '') + '>Antar Soal</option><option value="keduanya"' + (pk.cakupan_jeda === 'keduanya' ? ' selected' : '') + '>Keduanya</option></select></div>' +
@@ -862,8 +865,12 @@
                   harga_dasar: Number(document.getElementById('pkHarga').value), durasi_total_menit: Number(document.getElementById('pkDurasi').value),
                   jeda_transisi_menit: Number(document.getElementById('pkJeda').value), cakupan_jeda: document.getElementById('pkCakupan').value,
                   status: document.getElementById('pkStatus').value
-                }).then(function () { SI.Toast.ok('Paket latihan disimpan.'); SI.Modal.tutup(); SI.Router.muatUlang(); })
-                  .catch(function (ex) { SI.Toast.err(ex.message); });
+                }, { sesudah: [['auth.boot', {}]] }).then(function () {
+                  SI.Data.hapusSemua();
+                  SI.Toast.ok('Paket latihan & jeda disimpan — langsung berlaku untuk murid.');
+                  SI.Modal.tutup();
+                  SI.Router.muatUlang();
+                }).catch(function (ex) { SI.Toast.err(ex.message); });
               });
             }
           });
@@ -2400,12 +2407,13 @@
               '<button type="submit" class="btn btn-primary">' + Ikon('check', 15) + '<span>Simpan Pengaturan Umum</span></button>' +
             '</form>';
         } else if (tab === 'ujian') {
+          var defJedaVal = (p.JEDA_DEFAULT_MENIT !== undefined && p.JEDA_DEFAULT_MENIT !== '') ? p.JEDA_DEFAULT_MENIT : '1';
           tabHtml =
             '<form class="card" id="formSetUjian">' +
               '<h3 class="card-title" style="margin-bottom:12px">Standar Default Ujian & Simulasi TKA</h3>' +
               '<div class="form-row-2">' +
-                '<div class="field"><label>Jeda Transisi Default (Menit)</label><input class="input" id="stJeda" type="number" min="0" max="180" value="' + esc(p.JEDA_DEFAULT_MENIT || '60') + '"><span class="field-hint">Standar TKA asli: 60 menit saat berpindah bagian/soal terjeda.</span></div>' +
-                '<div class="field"><label>Cakupan Jeda Default</label><select class="select" id="stCakupanJeda"><option value="antar_section"' + ((p.CAKUPAN_JEDA_DEFAULT || 'antar_section') === 'antar_section' ? ' selected' : '') + '>Antar Section / Bagian</option><option value="tiap_soal"' + (p.CAKUPAN_JEDA_DEFAULT === 'tiap_soal' ? ' selected' : '') + '>Setiap Pindah Soal</option></select></div>' +
+                '<div class="field"><label>Jeda Transisi Default (Menit — 1 = 60 detik)</label><input class="input" id="stJeda" type="number" step="any" min="0" max="180" value="' + esc(defJedaVal) + '"><span class="field-hint">Standar default: 1 menit (60 detik) tiap pindah section. Ketik 0 tanpa jeda, atau 0.5 = 30 detik.</span></div>' +
+                '<div class="field"><label>Cakupan Jeda Default</label><select class="select" id="stCakupanJeda"><option value="antar_section"' + ((p.CAKUPAN_JEDA_DEFAULT || 'antar_section') === 'antar_section' ? ' selected' : '') + '>Antar Section / Bagian</option><option value="antar_soal"' + (p.CAKUPAN_JEDA_DEFAULT === 'antar_soal' ? ' selected' : '') + '>Setiap Pindah Soal</option><option value="keduanya"' + (p.CAKUPAN_JEDA_DEFAULT === 'keduanya' ? ' selected' : '') + '>Keduanya</option></select></div>' +
               '</div>' +
               '<div class="switch-row">' +
                 '<div><strong>Acak Urutan Soal Default</strong><span>Acak nomor soal untuk paket baru agar tiap murid mendapat urutan berbeda.</span></div>' +
@@ -2415,8 +2423,9 @@
                 '<div><strong>Tampilkan Pembahasan Setelah Selesai</strong><span>Izinkan murid melihat kunci dan pembahasan lengkap pada menu Riwayat & Analisis.</span></div>' +
                 '<select class="select select-inline" id="stBahas"><option value="YA"' + ((p.TAMPIL_PEMBAHASAN || 'YA') !== 'TIDAK' ? ' selected' : '') + '>Tampilkan (YA)</option><option value="TIDAK"' + (p.TAMPIL_PEMBAHASAN === 'TIDAK' ? ' selected' : '') + '>Sembunyikan</option></select>' +
               '</div>' +
+              '<div class="field" style="margin-top:8px"><label><input type="checkbox" id="stTerapkanSemua" checked> Sinkronkan & terapkan waktu serta cakupan jeda ini ke seluruh Paket Latihan yang sudah ada (agar langsung berubah di portal Murid)</label></div>' +
               '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
-                '<button type="submit" class="btn btn-primary">' + Ikon('check', 15) + '<span>Simpan Pengaturan Ujian</span></button>' +
+                '<button type="submit" class="btn btn-primary">' + Ikon('check', 15) + '<span>Simpan & Sinkronkan Jeda</span></button>' +
                 '<a href="#/admin-paket" class="btn btn-secondary">' + Ikon('layers', 15) + '<span>Atur Per Paket TKA</span></a>' +
               '</div>' +
             '</form>';
@@ -2520,15 +2529,19 @@
           if (fUjian) {
             fUjian.addEventListener('submit', function (e) {
               e.preventDefault();
+              var syncAll = document.getElementById('stTerapkanSemua') && document.getElementById('stTerapkanSemua').checked;
               SI.T('admin.rahasiaSimpan', {
+                terapkan_jeda_semua: !!syncAll,
                 pengaturan: {
                   JEDA_DEFAULT_MENIT: document.getElementById('stJeda').value,
                   CAKUPAN_JEDA_DEFAULT: document.getElementById('stCakupanJeda').value,
                   ACAK_SOAL_DEFAULT: document.getElementById('stAcakSoal').value,
                   TAMPIL_PEMBAHASAN: document.getElementById('stBahas').value
                 }
-              }).then(function () {
-                SI.Toast.ok('Pengaturan standar ujian TKA disimpan.');
+              }, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+                if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
+                SI.Data.hapusSemua();
+                SI.Toast.ok(syncAll ? 'Pengaturan ujian & waktu jeda seluruh paket berhasil disinkronkan!' : 'Pengaturan standar ujian TKA disimpan.');
                 SI.Router.muatUlang();
               }).catch(function (ex) { SI.Toast.err(ex.message); });
             });
