@@ -102,6 +102,7 @@
               '</div>' +
             '</div>' +
           '</div>',
+        footer: '<a href="#/murid-bantuan" class="btn btn-secondary btn-sm" onclick="SI.Modal.tutup()">' + Ikon('message-circle', 14) + '<span>Belum Dapat Kode? Hubungi Admin</span></a>',
         onReady: function (body) {
           body.querySelectorAll('[data-pay-tab]').forEach(function (b) {
             b.addEventListener('click', function () {
@@ -383,7 +384,10 @@
         var trx = res.transaksi || [], notifs = res.notifikasi || { items: [], meta: {} };
         ctx.el.innerHTML =
           '<div class="page-head"><div><h1>Notifikasi & Kode Khusus Pembuka Gembok</h1><p>Kode Khusus yang diterbitkan Admin muncul otomatis di sini agar Anda mudah membuka paket Premium.</p></div>' +
-            '<div class="page-actions"><button type="button" class="btn btn-secondary btn-sm" id="btnBacaSemua">' + Ikon('check', 15) + '<span>Tandai Semua Dibaca</span></button></div>' +
+            '<div class="page-actions">' +
+              '<a href="#/murid-bantuan" class="btn btn-secondary btn-sm">' + Ikon('message-circle', 15) + '<span>Hubungi Admin</span></a>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="btnBacaSemua">' + Ikon('check', 15) + '<span>Tandai Semua Dibaca</span></button>' +
+            '</div>' +
           '</div>' +
           '<div class="card" style="margin-bottom:18px;background:var(--primary-soft);border-color:#BFDBFE">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
@@ -826,6 +830,83 @@
 
         ctx.nanti(function () {
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+        });
+      });
+    }
+  });
+
+  // ---------- 7. HUBUNGI ADMIN & KONFIRMASI BANTUAN ----------
+  SI.Router.daftar('murid-bantuan', {
+    judul: 'Hubungi Admin',
+    role: 'murid',
+    muat: function () { return [['bantuan.riwayat', {}]]; },
+    render: function (ctx) {
+      return SI.Q('bantuan.riwayat', {}).then(function (res) {
+        if (ctx.basi()) return;
+        var me = SI.Sesi.me || {};
+        var waAdm = res.wa_admin || ((SI.Sesi.boot && SI.Sesi.boot.pengaturan && SI.Sesi.boot.pengaturan.WA_ADMIN_KONTAK) || '');
+        var trxList = res.transaksi || [];
+        var riwList = res.riwayat || [];
+        var teksWaAwal = 'Halo Admin ' + (res.institusi || 'SI-TKA') + ', saya ' + (me.nama_lengkap || '') + ' (' + (me.email || '') + '). Saya ingin menanyakan kendala pembayaran / kode buka gembok.';
+        var linkWa = SI.linkWaAdmin(waAdm, teksWaAwal);
+
+        ctx.el.innerHTML =
+          '<div class="page-head"><div><h1>Hubungi Admin & Pusat Bantuan</h1><p>Belum menerima kode buka gembok atau ingin mempercepat verifikasi bukti transfer? Kirim laporan atau chat Admin langsung.</p></div></div>' +
+          '<div class="grid-2" style="margin-bottom:18px">' +
+            '<div class="card">' +
+              '<div class="card-head"><h3 class="card-title">1. Chat WhatsApp Admin Langsung</h3><span class="badge badge-ok">Respon Cepat</span></div>' +
+              '<p style="font-size:13.5px;color:var(--muted);margin-top:0">Klik tombol di bawah untuk langsung terhubung ke WhatsApp Admin dengan format identitas Anda yang sudah terisi otomatis.</p>' +
+              '<div class="card" style="background:var(--bg);margin-bottom:12px">' +
+                '<div style="font-size:12.5px;color:var(--muted)">Kontak Resmi Admin:</div>' +
+                '<div class="mono" style="font-size:17px;font-weight:700;color:var(--primary)">' + esc(waAdm || 'Belum diatur') + '</div>' +
+              '</div>' +
+              (linkWa
+                ? '<a href="' + esc(linkWa) + '" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-block">' + Ikon('message-circle', 16) + '<span>Chat WhatsApp Admin Sekarang</span></a>'
+                : '<button type="button" class="btn btn-secondary btn-block" disabled>Nomor WhatsApp Admin belum diatur</button>') +
+            '</div>' +
+            '<form class="card" id="formBantuan">' +
+              '<div class="card-head"><h3 class="card-title">2. Kirim Permintaan ke Lonceng Admin</h3><span class="badge badge-info">Langsung Terpantau</span></div>' +
+              '<div class="form-row-2">' +
+                '<div class="field"><label>Kategori Kendala</label><select class="select" id="btKat">' +
+                  '<option value="Belum Dapat Kode Gembok">Belum Dapat Kode Gembok</option>' +
+                  '<option value="Minta Verifikasi Bukti Bayar">Minta Verifikasi Bukti Bayar</option>' +
+                  '<option value="Kendala Login / Akun">Kendala Login / Akun</option>' +
+                  '<option value="Lainnya">Kendala Lainnya</option>' +
+                '</select></div>' +
+                '<div class="field"><label>Paket / Transaksi Terkait (Opsional)</label><select class="select" id="btPkt">' +
+                  '<option value="">-- Tidak Spesifik --</option>' +
+                  trxList.map(function (t) {
+                    return '<option value="' + esc(t.paket_id) + '">' + esc(t.nama_paket) + ' (' + esc(t.status_bayar.replace(/_/g, ' ')) + ')</option>';
+                  }).join('') +
+                '</select></div>' +
+              '</div>' +
+              '<div class="field"><label>Pesan / Detail Kendala</label><textarea class="textarea" id="btPesan" required placeholder="Contoh: Saya sudah transfer Rp 50.xxx dan unggah bukti pukul 10.15, mohon bantuan verifikasi kode buka gemboknya."></textarea></div>' +
+              '<button type="submit" class="btn btn-primary btn-block">' + Ikon('send', 15) + '<span>Kirim Permintaan ke Admin</span></button>' +
+            '</form>' +
+          '</div>' +
+          '<div class="card">' +
+            '<h3 class="card-title" style="margin-bottom:10px">Riwayat Permintaan Bantuan Anda</h3>' +
+            (riwList.length
+              ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Waktu</th><th>Kategori</th><th>Pesan</th><th>Status</th></tr></thead><tbody>' +
+                  riwList.map(function (r) {
+                    return '<tr><td>' + SI.formatTgl(r.created_at) + '</td><td><strong>' + esc(r.judul) + '</strong></td><td>' + esc(r.pesan) + '</td><td><span class="badge badge-ok">Terkirim ke Admin</span></td></tr>';
+                  }).join('') +
+                '</tbody></table></div>'
+              : '<p style="margin:0;color:var(--muted);font-size:13.5px">Belum ada permintaan bantuan yang dikirim.</p>') +
+          '</div>';
+
+        ctx.nanti(function () {
+          document.getElementById('formBantuan').addEventListener('submit', function (e) {
+            e.preventDefault();
+            SI.T('bantuan.kirim', {
+              kategori: document.getElementById('btKat').value,
+              paket_id: document.getElementById('btPkt').value,
+              pesan: document.getElementById('btPesan').value.trim()
+            }, { sesudah: [['bantuan.riwayat', {}]] }).then(function () {
+              SI.Toast.ok('Permintaan terkirim! Admin akan segera melihat pemberitahuan Anda.');
+              SI.Router.muatUlang();
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          });
         });
       });
     }

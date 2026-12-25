@@ -932,10 +932,11 @@
         SI.Q('bayar.listAdmin', { page: page, perPage: 10, status: status, q: q }),
         SI.Q('bayar.metodeGet', {}),
         SI.Q('admin.users', { page: 1, perPage: 100, role: 'murid' }),
-        SI.Q('paket.list', { page: 1, perPage: 50, tipe: 'Premium' })
+        SI.Q('paket.list', { page: 1, perPage: 50, tipe: 'Premium' }),
+        SI.Q('notif.status', { page: 1 })
       ]).then(function (all) {
         if (ctx.basi()) return;
-        var res = all[0], metode = all[1] || { ewallet: [], bank: [] }, muridList = all[2].items || [], paketPrem = all[3].items || [];
+        var res = all[0], metode = all[1] || { ewallet: [], bank: [] }, muridList = all[2].items || [], paketPrem = all[3].items || [], notifSt = all[4] || {};
 
         var headerHtml =
           '<div class="page-head"><div><h1>QRIS, Metode Pembayaran & Kode Akses</h1><p>Kelola transaksi & Kode Khusus (CRUD), unggah QRIS Statis utama, serta tambahkan E-Wallet & Rekening Bank.</p></div>' +
@@ -1142,13 +1143,19 @@
           return;
         }
 
-        // TAB 1: TRANSAKSI & KODE AKSES (CRUD + SPLIT REVIEW + BULK DELETE)
+        // TAB 1: TRANSAKSI & KODE AKSES (CRUD + SPLIT REVIEW + SETUJUI MASSAL + EMAIL BERTAHAP)
         var selId = ctx.st.selId || (res.items[0] && res.items[0].id) || '';
         var sel = res.items.find(function (x) { return x.id === selId; }) || res.items[0] || null;
         var terpilihTrx = {};
+        var rkAnt = notifSt.ringkasan || {};
+        var kuotaInfo = (notifSt.sisa_kuota_email !== null && notifSt.sisa_kuota_email !== undefined) ? (' • Sisa kuota email harian Google: ' + notifSt.sisa_kuota_email) : '';
 
         ctx.el.innerHTML =
           headerHtml +
+          '<div class="card" style="background:var(--primary-soft);border-color:#BFDBFE;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+            '<div style="font-size:13px;color:var(--ink)"><strong>Pengiriman Email Kode Bertahap (Aman Kebijakan Google):</strong> Antri: <strong class="mono">' + (rkAnt.antri || 0) + '</strong> • Terkirim: <strong class="mono">' + (rkAnt.terkirim || 0) + '</strong>' + esc(kuotaInfo) + ' <span class="field-hint">(otomatis maks. 5 email/menit)</span></div>' +
+            '<button type="button" class="btn btn-secondary btn-xs" id="btnKirimBatchEmail">' + Ikon('send', 13) + '<span>Kirim Batch Antrean (Maks 5)</span></button>' +
+          '</div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariTrx" value="' + esc(q) + '" placeholder="Cari murid, paket, atau kode akses...">' +
             '<select class="select select-inline" id="fltStTrx">' +
@@ -1158,7 +1165,10 @@
               }).join('') +
             '</select>' +
           '</div>' +
-            '<div style="display:flex;align-items:center;gap:8px"><button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusTrxMassal" disabled>' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button></div>' +
+            '<div class="act-row">' +
+              '<button type="button" class="btn btn-success btn-sm" id="btnSetujuiTrxMassal" disabled>' + Ikon('check', 14) + '<span>Setujui Massal</span></button>' +
+              '<button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusTrxMassal" disabled>' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button>' +
+            '</div>' +
           '</div>' +
           '<div class="grid-split">' +
             '<div>' +
@@ -1218,8 +1228,18 @@
           function updateBulkTrx() {
             var ids = Object.keys(terpilihTrx).filter(function (k) { return terpilihTrx[k]; });
             var btn = document.getElementById('btnHapusTrxMassal');
-            if (btn) { btn.disabled = !ids.length; btn.innerHTML = Ikon('trash', 14) + '<span>Hapus Terpilih (' + ids.length + ')</span>'; }
+            if (btn) { btn.disabled = !ids.length; btn.innerHTML = Ikon('trash', 14) + '<span>Hapus (' + ids.length + ')</span>'; }
+            var btnSet = document.getElementById('btnSetujuiTrxMassal');
+            if (btnSet) { btnSet.disabled = !ids.length; btnSet.innerHTML = Ikon('check', 14) + '<span>Setujui Massal (' + ids.length + ')</span>'; }
           }
+          var bBatch = document.getElementById('btnKirimBatchEmail');
+          if (bBatch) bBatch.addEventListener('click', function () {
+            bBatch.disabled = true;
+            SI.T('notif.kirimBatchSekarang', {}, { sesudah: [['notif.status', { page: 1 }]] }).then(function (r) {
+              SI.Toast.ok('Batch selesai: ' + (r.diproses || 0) + ' notifikasi diproses bertahap.');
+              SI.Router.muatUlang();
+            }).catch(function (ex) { SI.Toast.err(ex.message); bBatch.disabled = false; });
+          });
           var chkAllT = document.getElementById('chkAllTrx');
           if (chkAllT) chkAllT.addEventListener('change', function () {
             ctx.el.querySelectorAll('[data-chk-trx]').forEach(function (c) { c.checked = chkAllT.checked; terpilihTrx[c.getAttribute('data-chk-trx')] = chkAllT.checked; });
@@ -1227,6 +1247,28 @@
           });
           ctx.el.querySelectorAll('[data-chk-trx]').forEach(function (c) {
             c.addEventListener('change', function () { terpilihTrx[c.getAttribute('data-chk-trx')] = c.checked; updateBulkTrx(); });
+          });
+          var bSetMass = document.getElementById('btnSetujuiTrxMassal');
+          if (bSetMass) bSetMass.addEventListener('click', function () {
+            var ids = Object.keys(terpilihTrx).filter(function (k) { return terpilihTrx[k]; });
+            if (!ids.length) return;
+            SI.Modal.buka({
+              judul: 'Setujui Massal ' + ids.length + ' Transaksi & Terbitkan Kode?',
+              html: '<p style="margin:0 0 10px;color:var(--muted)">Setiap transaksi terpilih akan diterbitkan Kode Khusus unik, muncul di menu & lonceng Murid, serta pengiriman Email/WA dimasukkan ke antrean bertahap (maks. 5 email/menit agar aman dari batas kuota Google).</p>' +
+                '<div class="field"><label>Catatan Admin (opsional)</label><input class="input" id="inCatMassal" value="Pembayaran terverifikasi. Gunakan Kode Khusus untuk membuka gembok."></div>',
+              footer: '<button type="button" class="btn btn-secondary" onclick="SI.Modal.tutup()">Batal</button><button type="button" class="btn btn-success" id="btnKonfSetujuiMassal">' + Ikon('check', 14) + '<span>Ya, Setujui Massal</span></button>',
+              onReady: function () {
+                document.getElementById('btnKonfSetujuiMassal').addEventListener('click', function () {
+                  var cat = document.getElementById('inCatMassal').value.trim();
+                  SI.Modal.tutup();
+                  SI.T('bayar.verifikasiMassal', { ids: ids, keputusan: 'setujui', catatan: cat }, { sesudah: [['auth.boot', {}]] }).then(function (r) {
+                    SI.Toast.ok((r.diproses || ids.length) + ' transaksi disetujui! Kode masuk ke Notifikasi Murid & Antrean Email bertahap.');
+                    window.Shell.terpasang = false;
+                    SI.Router.muatUlang();
+                  }).catch(function (ex) { SI.Toast.err(ex.message); });
+                });
+              }
+            });
           });
           function hapusTrxIds(ids) {
             SI.Modal.buka({
@@ -1852,16 +1894,16 @@
                 var isSelf = u.id === me.id;
                 return '<tr>' +
                   '<td><input type="checkbox" data-chk-usr="' + esc(u.id) + '"' + (isSelf ? ' disabled title="Akun sendiri tidak dapat dihapus"' : '') + '></td>' +
-                  '<td><strong>' + esc(u.nama_lengkap) + '</strong><div style="font-size:12px;color:var(--muted)">' + esc(u.email) + (u.no_wa ? ' • ' + esc(u.no_wa) : '') + '</div></td>' +
-                  '<td>' + esc(u.asal_sekolah) + ' <span class="badge badge-neutral">' + esc(u.kelas || '-') + '</span></td>' +
+                  '<td class="td-user-cell"><strong title="' + esc(u.nama_lengkap) + '">' + esc(u.nama_lengkap) + '</strong><div class="td-sub" style="font-size:12px;color:var(--muted)" title="' + esc(u.email) + '">' + esc(u.email) + (u.no_wa ? ' • ' + esc(u.no_wa) : '') + '</div></td>' +
+                  '<td style="white-space:nowrap">' + esc(u.asal_sekolah) + ' <span class="badge badge-neutral">' + esc(u.kelas || '-') + '</span></td>' +
                   '<td><span class="badge badge-neutral">' + esc(u.auth_provider) + '</span></td>' +
                   '<td><span class="badge ' + (u.role === 'admin' ? 'badge-info' : 'badge-ok') + '">' + esc(u.role) + '</span></td>' +
                   '<td><span class="badge ' + (u.status_aktif === 'aktif' ? 'badge-ok' : 'badge-danger') + '">' + esc(u.status_aktif) + '</span></td>' +
-                  '<td><div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                    '<button type="button" class="btn btn-secondary btn-sm" data-edit-usr="' + esc(u.id) + '" title="Edit akun">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
-                    '<button type="button" class="btn btn-secondary btn-sm" data-reset-usr="' + esc(u.id) + '" title="Reset Kata Sandi & Pulihkan">' + Ikon('rotate-ccw', 14) + '<span>Reset</span></button>' +
-                    '<button type="button" class="btn btn-ghost btn-sm" data-toggle-usr="' + esc(u.id) + '" data-cur="' + esc(u.status_aktif) + '">' + (u.status_aktif === 'aktif' ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
-                    (!isSelf ? '<button type="button" class="btn btn-danger btn-sm" data-del-usr="' + esc(u.id) + '" title="Hapus akun">' + Ikon('trash', 14) + '</button>' : '') +
+                  '<td class="td-actions"><div class="act-row">' +
+                    '<button type="button" class="btn btn-secondary btn-xs" data-edit-usr="' + esc(u.id) + '" title="Edit akun">' + Ikon('edit', 13) + '<span>Edit</span></button>' +
+                    '<button type="button" class="btn btn-secondary btn-xs" data-reset-usr="' + esc(u.id) + '" title="Reset Kata Sandi & Pulihkan">' + Ikon('rotate-ccw', 13) + '<span>Reset</span></button>' +
+                    '<button type="button" class="btn btn-ghost btn-xs" data-toggle-usr="' + esc(u.id) + '" data-cur="' + esc(u.status_aktif) + '" title="' + (u.status_aktif === 'aktif' ? 'Nonaktifkan akun' : 'Aktifkan akun') + '">' + (u.status_aktif === 'aktif' ? 'Nonaktif' : 'Aktifkan') + '</button>' +
+                    (!isSelf ? '<button type="button" class="btn btn-danger btn-xs" data-del-usr="' + esc(u.id) + '" title="Hapus akun">' + Ikon('trash', 13) + '</button>' : '') +
                   '</div></td>' +
                 '</tr>';
               }).join('') +
@@ -2216,10 +2258,10 @@
                       '<td><strong>' + esc(a.nama_lengkap) + (isSelf ? ' <span class="badge badge-info">Anda</span>' : '') + '</strong><div class="mono" style="font-size:12px;color:var(--muted)">' + esc(a.email) + '</div></td>' +
                       '<td>' + esc(a.asal_sekolah || '-') + '<div class="mono" style="font-size:12px;color:var(--muted)">' + esc(a.no_wa || '-') + '</div></td>' +
                       '<td><span class="badge ' + (a.status_aktif === 'aktif' ? 'badge-ok' : 'badge-danger') + '">' + esc(a.status_aktif) + '</span></td>' +
-                      '<td><div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                        '<button type="button" class="btn btn-secondary btn-sm" data-edit-adm="' + esc(a.id) + '">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
-                        '<button type="button" class="btn btn-secondary btn-sm" data-reset-adm="' + esc(a.id) + '">' + Ikon('rotate-ccw', 14) + '<span>Reset Sandi</span></button>' +
-                        (!isSelf ? '<button type="button" class="btn btn-danger btn-sm" data-del-adm="' + esc(a.id) + '" title="Hapus admin">' + Ikon('trash', 14) + '</button>' : '') +
+                      '<td class="td-actions"><div class="act-row">' +
+                        '<button type="button" class="btn btn-secondary btn-xs" data-edit-adm="' + esc(a.id) + '">' + Ikon('edit', 13) + '<span>Edit</span></button>' +
+                        '<button type="button" class="btn btn-secondary btn-xs" data-reset-adm="' + esc(a.id) + '">' + Ikon('rotate-ccw', 13) + '<span>Reset</span></button>' +
+                        (!isSelf ? '<button type="button" class="btn btn-danger btn-xs" data-del-adm="' + esc(a.id) + '" title="Hapus admin">' + Ikon('trash', 13) + '</button>' : '') +
                       '</div></td>' +
                     '</tr>';
                   }).join('') +

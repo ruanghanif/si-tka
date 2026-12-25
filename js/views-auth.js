@@ -57,7 +57,10 @@
         }).join('');
 
         var inisial = String(me.nama_lengkap || 'S').split(' ').slice(0, 2).map(function (x) { return x[0] || ''; }).join('').toUpperCase();
-        var notifDot = (boot && boot.notif_belum) ? '<span class="bell-dot" id="bellDot">' + boot.notif_belum + '</span>' : '';
+        var notifCount = me.role === 'admin'
+          ? ((boot && boot.notif_belum) || (badge && badge['admin-bayar']) || 0)
+          : ((boot && boot.notif_belum) || 0);
+        var notifDot = notifCount ? '<span class="bell-dot" id="bellDot">' + notifCount + '</span>' : '';
 
         var isMini = false;
         try { isMini = sessionStorage.getItem('sitka_sb_mini') === '1'; } catch (e) {}
@@ -91,7 +94,9 @@
                 '</div>' +
                 '<div class="tb-right">' +
                   (SI.isDemoMode() ? '<span class="demo-pill">Mode Demo Interaktif</span>' : '') +
-                  (me.role === 'murid' ? '<a href="#/murid-kode" class="btn btn-ghost btn-icon bell-btn" aria-label="Notifikasi dan Kode Akses">' + Ikon('bell', 19) + notifDot + '</a>' : '') +
+                  (me.role === 'admin'
+                    ? '<button type="button" class="btn btn-ghost btn-icon bell-btn" id="btnAdminBell" title="Notifikasi & Aktivasi Kode Gembok" aria-label="Notifikasi Admin">' + Ikon('bell', 19) + notifDot + '</button>'
+                    : '<a href="#/murid-kode" class="btn btn-ghost btn-icon bell-btn" title="Notifikasi & Kode Akses" aria-label="Notifikasi dan Kode Akses">' + Ikon('bell', 19) + notifDot + '</a>') +
                   '<button type="button" class="btn btn-ghost btn-icon" id="btnRefreshData" title="Segarkan data terbaru" aria-label="Segarkan data">' + Ikon('refresh-cw', 18) + '</button>' +
                 '</div>' +
               '</header>' +
@@ -99,6 +104,61 @@
             '</div>' +
             '<nav class="bottom-nav" aria-label="Navigasi bawah">' + bnavHtml + '</nav>' +
           '</div>';
+
+        var bellAdm = document.getElementById('btnAdminBell');
+        if (bellAdm) {
+          bellAdm.addEventListener('click', function () {
+            SI.Modal.buka({
+              judul: 'Pusat Notifikasi & Aktivasi Pembayaran',
+              besar: true,
+              html: '<div id="admBellBody"><div class="skel" style="height:120px"></div></div>',
+              footer: '<button type="button" class="btn btn-secondary btn-sm" id="btnAdmBacaSemua">' + Ikon('check', 14) + '<span>Tandai Semua Dibaca</span></button>' +
+                '<a href="#/admin-bayar" class="btn btn-primary btn-sm" onclick="SI.Modal.tutup()">' + Ikon('credit-card', 14) + '<span>Buka QRIS & Setujui Massal</span></a>',
+              onReady: function () {
+                SI.Q('notif.adminList', { page: 1, perPage: 15 }, { paksa: true }).then(function (r) {
+                  var box = document.getElementById('admBellBody');
+                  if (!box) return;
+                  var items = (r.notifikasi && r.notifikasi.items) || [];
+                  var summary =
+                    '<div class="grid-2" style="margin-bottom:14px">' +
+                      '<div class="card" style="background:#FFFBEB;border-color:#FDE68A;padding:12px">' +
+                        '<div style="font-size:12px;color:#92400E;font-weight:600">Menunggu Verifikasi & Kode</div>' +
+                        '<div style="font-size:22px;font-weight:800;color:#B45309">' + (r.pending_verifikasi || 0) + ' transaksi</div>' +
+                      '</div>' +
+                      '<div class="card" style="background:var(--primary-soft);border-color:#BFDBFE;padding:12px">' +
+                        '<div style="font-size:12px;color:var(--primary);font-weight:600">Menunggu Transfer Murid</div>' +
+                        '<div style="font-size:22px;font-weight:800;color:var(--primary)">' + (r.pending_bayar || 0) + ' transaksi</div>' +
+                      '</div>' +
+                    '</div>';
+                  var listHtml = items.length ? items.map(function (n) {
+                    var unread = n.sudah_dibaca !== 'true';
+                    return '<div class="card" style="margin-bottom:10px;padding:12px;border-left:4px solid ' + (unread ? 'var(--accent)' : 'var(--border-strong)') + '">' +
+                      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+                        '<strong style="font-size:13.5px">' + esc(n.judul) + '</strong>' +
+                        '<span class="badge ' + (unread ? 'badge-warn' : 'badge-neutral') + '">' + (unread ? 'Baru' : 'Dibaca') + '</span>' +
+                      '</div>' +
+                      '<p style="margin:6px 0 4px;font-size:13px;color:var(--muted)">' + esc(n.pesan) + '</p>' +
+                      '<span class="field-hint">' + SI.formatTgl(n.created_at) + '</span>' +
+                    '</div>';
+                  }).join('') : '<p style="color:var(--muted);margin:0">Belum ada notifikasi aktivitas pembayaran atau kendala murid.</p>';
+                  box.innerHTML = summary + listHtml;
+                }).catch(function (ex) {
+                  var box = document.getElementById('admBellBody');
+                  if (box) box.innerHTML = '<p style="color:var(--danger)">' + esc(ex.message) + '</p>';
+                });
+
+                document.getElementById('btnAdmBacaSemua').addEventListener('click', function () {
+                  SI.T('notif.bacaSemuaAdmin', {}, { sesudah: [['auth.boot', {}]] }).then(function () {
+                    var d = document.getElementById('bellDot');
+                    if (d) d.remove();
+                    SI.Toast.ok('Semua notifikasi Admin ditandai dibaca.');
+                    SI.Modal.tutup();
+                  }).catch(function (ex) { SI.Toast.err(ex.message); });
+                });
+              }
+            });
+          });
+        }
 
         var shellEl = document.getElementById('appShell');
         var sb = document.getElementById('sidebar');

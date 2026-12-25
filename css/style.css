@@ -1114,6 +1114,21 @@ a.sb-user:hover { background: rgba(255, 255, 255, 0.1); text-decoration: none; }
   flex-shrink: 0; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
 }
 
+/* ---------- Kolom Aksi Tabel 1-Baris Anti-Wrap Desktop & Mobile ---------- */
+.td-actions { white-space: nowrap !important; width: 1%; vertical-align: middle; }
+.act-row {
+  display: inline-flex; align-items: center; gap: 5px;
+  flex-wrap: nowrap; white-space: nowrap;
+}
+.btn-xs {
+  min-height: 30px; padding: 0 9px; font-size: 12.5px;
+  border-radius: 7px; white-space: nowrap; flex-shrink: 0;
+}
+.td-user-cell { max-width: 230px; }
+.td-user-cell strong, .td-user-cell .td-sub {
+  display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
 /* ---------- Print / Ekspor PDF Rapi ---------- */
 @media print {
   .sidebar, .topbar, .bottom-nav, .pwa-banner, .page-actions, .toolbar, .pagination, .no-print { display: none !important; }

@@ -240,7 +240,8 @@ window.SITKA_MOCK = (function () {
       { id: 'murid-materi', label: 'Materi Belajar', ikon: 'book-open', grup: 'Belajar & Ujian' },
       { id: 'murid-paket', label: 'Latihan & Simulasi', ikon: 'clipboard-check', grup: 'Belajar & Ujian' },
       { id: 'murid-riwayat', label: 'Riwayat & Nilai', ikon: 'trending-up', grup: 'Belajar & Ujian' },
-      { id: 'murid-kode', label: 'Kode Akses Saya', ikon: 'key', grup: 'Akses Premium' }
+      { id: 'murid-kode', label: 'Kode Akses Saya', ikon: 'key', grup: 'Akses Premium' },
+      { id: 'murid-bantuan', label: 'Hubungi Admin', ikon: 'message-circle', grup: 'Bantuan & Akun' }
     ];
   }
 
@@ -305,6 +306,7 @@ window.SITKA_MOCK = (function () {
       var notifBelum = 0;
       if (user.role === 'admin') {
         badge['admin-bayar'] = db.transaksi.filter(function (t) { return t.status_bayar === 'Menunggu_Verifikasi'; }).length;
+        notifBelum = db.notifikasi.filter(function (n) { return n.user_id === 'ADMIN' && n.sudah_dibaca !== 'true'; }).length;
       } else {
         notifBelum = db.notifikasi.filter(function (n) { return n.user_id === user.id && n.sudah_dibaca !== 'true'; }).length;
         badge['murid-kode'] = db.transaksi.filter(function (t) { return t.user_id === user.id && t.status_bayar === 'Kode_Diterbitkan'; }).length;
@@ -527,6 +529,13 @@ window.SITKA_MOCK = (function () {
         created_at: new Date().toISOString()
       };
       db.transaksi.unshift(trx);
+      db.notifikasi.unshift({
+        id: 'NTF-' + Date.now(), user_id: 'ADMIN',
+        judul: 'Pengajuan Paket Premium: ' + user.nama_lengkap,
+        pesan: 'Mengajukan aktivasi paket ' + pk.nama_paket + ' senilai Rp ' + Number(nom).toLocaleString('id-ID') + '.',
+        tipe: 'pengajuan_bayar', kode_khusus_terkait: trx.id, paket_id_terkait: pk.id,
+        sudah_dibaca: 'false', created_at: new Date().toISOString()
+      });
       save(db);
       return { ok: true, data: Object.assign({}, trx, { metode_bayar: db.metode_bayar }) };
     }
@@ -535,6 +544,13 @@ window.SITKA_MOCK = (function () {
       if (!tr) return { ok: false, error: { code: 'NOT_FOUND', message: 'Transaksi tidak ditemukan.' } };
       tr.bukti_url = p.bukti_base64 || '';
       tr.status_bayar = 'Menunggu_Verifikasi';
+      db.notifikasi.unshift({
+        id: 'NTF-' + Date.now(), user_id: 'ADMIN',
+        judul: 'Bukti Bayar QRIS Baru: ' + user.nama_lengkap,
+        pesan: 'Telah mengunggah bukti transfer. Siap diverifikasi & diberi Kode Khusus.',
+        tipe: 'verifikasi_bayar', kode_khusus_terkait: tr.id, paket_id_terkait: tr.paket_id,
+        sudah_dibaca: 'false', created_at: new Date().toISOString()
+      });
       save(db);
       return { ok: true, data: tr };
     }
@@ -550,6 +566,78 @@ window.SITKA_MOCK = (function () {
       db.notifikasi.forEach(function (n) { if (n.user_id === user.id) n.sudah_dibaca = 'true'; });
       save(db);
       return { ok: true, data: { ok: true } };
+    }
+    if (a === 'notif.adminList') {
+      var admList = db.notifikasi.filter(function (n) { return n.user_id === 'ADMIN'; });
+      return {
+        ok: true,
+        data: {
+          notifikasi: pag(admList, p.page, p.perPage || 10),
+          pending_verifikasi: db.transaksi.filter(function (t) { return t.status_bayar === 'Menunggu_Verifikasi'; }).length,
+          pending_bayar: db.transaksi.filter(function (t) { return t.status_bayar === 'Menunggu_Bayar'; }).length
+        }
+      };
+    }
+    if (a === 'notif.bacaSemuaAdmin') {
+      db.notifikasi.forEach(function (n) { if (n.user_id === 'ADMIN') n.sudah_dibaca = 'true'; });
+      save(db);
+      return { ok: true, data: { ok: true } };
+    }
+    if (a === 'bantuan.riwayat') {
+      return {
+        ok: true,
+        data: {
+          wa_admin: db.pengaturan.WA_ADMIN_KONTAK,
+          institusi: db.pengaturan.NAMA_INSTITUSI,
+          transaksi: db.transaksi.filter(function (t) { return t.user_id === user.id; }).map(function (t) {
+            var pk = db.paket.find(function (x) { return x.id === t.paket_id; }) || {};
+            return { id: t.id, paket_id: t.paket_id, nama_paket: pk.nama_paket || t.paket_id, status_bayar: t.status_bayar, nominal_tagihan: t.nominal_tagihan };
+          }),
+          riwayat: db.notifikasi.filter(function (n) { return n.user_id === user.id && n.tipe === 'tiket_bantuan'; })
+        }
+      };
+    }
+    if (a === 'bantuan.kirim') {
+      db.notifikasi.unshift({
+        id: 'NTF-ADM-' + Date.now(), user_id: 'ADMIN',
+        judul: 'Kendala Murid (' + (p.kategori || 'Bantuan') + '): ' + user.nama_lengkap,
+        pesan: 'Pengirim: ' + user.nama_lengkap + ' (' + user.email + '). Pesan: ' + p.pesan,
+        tipe: 'bantuan_murid', kode_khusus_terkait: '', paket_id_terkait: p.paket_id || '',
+        sudah_dibaca: 'false', created_at: new Date().toISOString()
+      });
+      var tk = {
+        id: 'NTF-' + Date.now(), user_id: user.id,
+        judul: 'Laporan Terkirim: ' + (p.kategori || 'Bantuan'),
+        pesan: p.pesan, tipe: 'tiket_bantuan', kode_khusus_terkait: '', paket_id_terkait: p.paket_id || '',
+        sudah_dibaca: 'true', created_at: new Date().toISOString()
+      };
+      db.notifikasi.unshift(tk);
+      save(db);
+      return { ok: true, data: tk };
+    }
+    if (a === 'bayar.verifikasiMassal') {
+      var vIds = Array.isArray(p.ids) ? p.ids : [];
+      var dp = 0, hs = [];
+      vIds.forEach(function (id) {
+        var tr = db.transaksi.find(function (t) { return t.id === id; });
+        if (!tr || tr.status_bayar === 'Terbuka') return;
+        var pk = db.paket.find(function (x) { return x.id === tr.paket_id; }) || {};
+        var kode = String(tr.kode_khusus || '').trim().toUpperCase() || ('TKA-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-PRO');
+        tr.status_bayar = 'Kode_Diterbitkan';
+        tr.kode_khusus = kode;
+        tr.catatan_admin = p.catatan || 'Disetujui massal oleh Admin.';
+        db.notifikasi.unshift({
+          id: 'NTF-' + Date.now() + dp, user_id: tr.user_id,
+          judul: 'Kode Khusus Siap: ' + (pk.nama_paket || tr.paket_id),
+          pesan: 'Pembayaran QRIS Anda disetujui. Gunakan Kode Khusus ' + kode + ' untuk membuka gembok paket.',
+          tipe: 'kode_akses', kode_khusus_terkait: kode, paket_id_terkait: tr.paket_id,
+          sudah_dibaca: 'false', created_at: new Date().toISOString()
+        });
+        hs.push({ id: tr.id, kode_khusus: kode });
+        dp++;
+      });
+      save(db);
+      return { ok: true, data: { diproses: dp, keputusan: p.keputusan || 'setujui', hasil: hs } };
     }
     if (a === 'bayar.klaimKode') {
       var kd = String(p.kode_khusus || '').trim().toUpperCase();
@@ -902,14 +990,18 @@ window.SITKA_MOCK = (function () {
       save(db);
       return { ok: true, data: { berhasil: true } };
     }
+    if (a === 'notif.kirimBatchSekarang') {
+      return { ok: true, data: { diproses: 0 } };
+    }
     if (a === 'notif.status') {
       var defMat = db.matriks || {
         PENDAFTARAN_MASUK: { label: 'Pendaftaran murid baru berhasil', wa: true, email: true, subjek: 'Selamat Datang di SI-TKA SMP/MTs' },
         KODE_AKSES_TERBIT: { label: 'Kode Khusus Pembuka Gembok Premium diterbitkan', wa: true, email: true, subjek: 'Kode Khusus Paket Simulasi Intensif TKA Siap Digunakan' },
         HASIL_SIMULASI_TKA: { label: 'Hasil simulasi TKA selesai dinilai', wa: false, email: true, subjek: 'Hasil Simulasi TKA — {paket}' },
-        RESET_SANDI_MURID: { label: 'Reset kata sandi / pemulihan akun murid oleh Admin', wa: true, email: true, subjek: 'Pemulihan Akun & Kata Sandi Baru SI-TKA' }
+        RESET_SANDI_MURID: { label: 'Reset kata sandi / pemulihan akun murid oleh Admin', wa: true, email: true, subjek: 'Pemulihan Akun & Kata Sandi Baru SI-TKA' },
+        KENDALA_MURID_ADMIN: { label: 'Laporan / permintaan bantuan murid ke Admin', wa: true, email: true, subjek: 'Permintaan Bantuan Murid — {kategori}' }
       };
-      return { ok: true, data: { wa_aktif: db.pengaturan.NOTIF_WA_AKTIF === 'YA', email_aktif: db.pengaturan.NOTIF_EMAIL_AKTIF === 'YA', fonnte_terpasang: !!db.rahasia.FONNTE_TOKEN, fonnte_tersamar: db.rahasia.FONNTE_TOKEN ? 'FNT••••••xyz' : '', matriks: defMat, ringkasan: { antri: 0, terkirim: db.antrean.length, gagal: 0 }, antrean: pag(db.antrean, p.page, 10), blast: db.blast } };
+      return { ok: true, data: { wa_aktif: db.pengaturan.NOTIF_WA_AKTIF === 'YA', email_aktif: db.pengaturan.NOTIF_EMAIL_AKTIF === 'YA', fonnte_terpasang: !!db.rahasia.FONNTE_TOKEN, fonnte_tersamar: db.rahasia.FONNTE_TOKEN ? 'FNT••••••xyz' : '', sisa_kuota_email: 100, matriks: defMat, ringkasan: { antri: 0, terkirim: db.antrean.length, gagal: 0 }, antrean: pag(db.antrean, p.page, 10), blast: db.blast } };
     }
     if (a === 'crm.list') return { ok: true, data: pag(db.crm, p.page, 10) };
     if (a === 'crm.sync') return { ok: true, data: { ditambah: 0, diperbarui: db.crm.length } };

@@ -12,7 +12,7 @@ window.SI = (function () {
   function aksiBaca(daftar) {
     daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; });
   }
-  aksiBaca('auth.config auth.boot murid.dashboard kategori.list materi.list paket.list bayar.listMurid bayar.metodeGet ujian.riwayat ujian.detail admin.dashboard soal.list soal.ringkasan bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
+  aksiBaca('auth.config auth.boot murid.dashboard kategori.list materi.list paket.list bayar.listMurid bayar.metodeGet bantuan.riwayat notif.adminList ujian.riwayat ujian.detail admin.dashboard soal.list soal.ringkasan bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s)
@@ -940,9 +940,17 @@ window.SI = (function () {
     return html;
   }
 
+  function linkWaAdmin(raw, teks) {
+    var d = String(raw || '').replace(/[^\d]/g, '');
+    if (!d) return '';
+    if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+    else if (d.indexOf('8') === 0) d = '62' + d;
+    return 'https://wa.me/' + d + (teks ? ('?text=' + encodeURIComponent(teks)) : '');
+  }
+
   return {
     esc: esc, formatMath: formatMath, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
-    urlAman: urlAman, urlEmbedVideo: urlEmbedVideo, kategoriList: kategoriList, renderOpsiKategori: renderOpsiKategori,
+    urlAman: urlAman, urlEmbedVideo: urlEmbedVideo, kategoriList: kategoriList, renderOpsiKategori: renderOpsiKategori, linkWaAdmin: linkWaAdmin,
     isDemoMode: isDemoMode, Toast: Toast, Modal: Modal, Sesi: Sesi, API: API, Data: Data, Q: Q, T: T,
     Router: Router, renderPagination: renderPagination, Charts: Charts, eksporCSV: eksporCSV,
     salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, kompresGambar: kompresGambar, buatQrisSvgDataUrl: buatQrisSvgDataUrl, buatTemplateSoalDocx: buatTemplateSoalDocx
