@@ -65,8 +65,9 @@
         var isMini = false;
         try { isMini = sessionStorage.getItem('sitka_sb_mini') === '1'; } catch (e) {}
 
-        var sbBrand = (boot && boot.branding && boot.branding.nama) || 'SI-TKA SMP/MTs';
+        var sbBrand = (boot && boot.branding && boot.branding.nama) || SI.brandingPub().nama || 'SI-TKA SMP/MTs';
         var sbSub = (boot && boot.branding && boot.branding.subjudul) || (me.role === 'admin' ? 'Panel Administrator' : 'Portal Belajar Murid');
+        var sbLogo = SI.logoUrl();
         var userCardTag = me.role === 'admin'
           ? '<a href="#/admin-profil" class="sb-user" title="Profil & Manajemen Admin"><div class="avatar">' + esc(inisial) + '</div><div class="sb-user-info"><strong>' + esc(me.nama_lengkap) + '</strong><span>' + esc(me.email || me.role) + '</span></div></a>'
           : '<div class="sb-user"><div class="avatar" title="' + esc(me.nama_lengkap) + '">' + esc(inisial) + '</div><div class="sb-user-info"><strong>' + esc(me.nama_lengkap) + '</strong><span>' + esc(me.email || me.role) + '</span></div></div>';
@@ -76,7 +77,7 @@
             '<div class="sb-overlay" id="sbOverlay"></div>' +
             '<aside class="sidebar" id="sidebar" aria-label="Navigasi utama">' +
               '<div class="sb-brand">' +
-                '<img src="./icons/icon-192x192.png" alt="Logo SI-TKA" width="34" height="34">' +
+                '<img src="' + esc(sbLogo) + '" alt="Logo Aplikasi" width="34" height="34">' +
                 '<div class="sb-brand-txt"><strong>' + esc(sbBrand) + '</strong>' +
                 '<span>' + esc(me.role === 'admin' ? 'Panel Administrator' : sbSub) + '</span></div>' +
               '</div>' +
@@ -227,7 +228,7 @@
       ctx.el.innerHTML =
         '<div class="auth-shell">' +
           '<header class="auth-nav">' +
-            '<div class="auth-brand"><img src="./icons/icon-192x192.png" alt="SI-TKA"><span>SI-TKA SMP/MTs</span></div>' +
+            '<div class="auth-brand"><img src="' + esc(SI.logoUrl()) + '" alt="Logo Aplikasi"><span>' + esc(SI.brandingPub().nama || 'SI-TKA SMP/MTs') + '</span></div>' +
             '<div style="display:flex;gap:8px;align-items:center">' +
               '<a href="#/verifikasi" class="btn btn-ghost btn-sm">' + Ikon('qr', 16) + '<span>Verifikasi QR</span></a>' +
               '<a href="#/darurat" class="btn btn-secondary btn-sm">' + Ikon('shield', 16) + '<span>Admin</span></a>' +
@@ -291,6 +292,16 @@
         '</div>';
 
       ctx.nanti(function () {
+        SI.Q('auth.config', {}, { diam: true }).then(function (cfg) {
+          if (cfg && cfg.pengaturan) {
+            SI.terapkanBranding({
+              nama: cfg.pengaturan.NAMA_INSTITUSI || cfg.appName || 'SI-TKA SMP/MTs',
+              subjudul: cfg.pengaturan.SUBJUDUL_APP || '',
+              logo: cfg.pengaturan.APP_LOGO_URL || cfg.logoUrl || ''
+            });
+          }
+        }).catch(function () {});
+
         document.querySelectorAll('.seg-btn').forEach(function (b) {
           b.addEventListener('click', function () { ctx.st.tab = b.getAttribute('data-tab'); SI.Router.navigasi(); });
         });

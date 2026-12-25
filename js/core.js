@@ -225,6 +225,7 @@ window.SI = (function () {
     },
     terapkanBoot: function (b) {
       this.boot = b;
+      if (b && b.branding) terapkanBranding(b.branding);
       if (b && b.me) {
         this.me = b.me;
         this.uid = b.me.id;
@@ -680,8 +681,8 @@ window.SI = (function () {
     });
   }
 
-  // Kompres gambar (QRIS / bukti bayar) agar tajam dibaca kamera, cepat diunggah, & aman kuota GAS
-  function kompresGambar(file, maxDim, maxBase64Len) {
+  // Kompres gambar (QRIS / bukti bayar / Logo) agar tajam, cepat diunggah, & aman kuota GAS
+  function kompresGambar(file, maxDim, maxBase64Len, keepAlpha) {
     maxDim = maxDim || 640;
     maxBase64Len = maxBase64Len || 42000;
     return bacaFileBase64(file).then(function (raw) {
@@ -698,6 +699,14 @@ window.SI = (function () {
           var cv = document.createElement('canvas');
           cv.width = w; cv.height = h;
           var ctx = cv.getContext('2d');
+          if (keepAlpha && /image\/(png|webp|svg\+xml)/i.test(file.type || '')) {
+            ctx.drawImage(img, 0, 0, w, h);
+            var pngUrl = cv.toDataURL('image/png');
+            if (pngUrl.length <= maxBase64Len) {
+              resolve({ base64: pngUrl, name: file.name.replace(/\.[^.]+$/, '.png'), type: 'image/png' });
+              return;
+            }
+          }
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
@@ -832,7 +841,7 @@ window.SI = (function () {
     }
 
     var contoh1 = buatTabelSoalXml(1, [
-      { label: 'Bagian / Section', value: 'Hari 2 — Penalaran Numerasi' },
+      { label: 'Bagian / Section', value: 'Bagian 1 — Penalaran Numerasi' },
       { label: 'Bidang TKA (Literasi / Numerasi)', value: 'Numerasi' },
       { label: 'Tipe Soal (PG / PGK / BS)', value: 'PG' },
       { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Sebuah koperasi sekolah menjual paket alat tulis berisi 3 buku dan 2 pensil. (Anda dapat menempel gambar grafik/diagram langsung di sel ini, atau kosongkan jika tidak ada bacaan).' },
@@ -848,7 +857,7 @@ window.SI = (function () {
     ]);
 
     var contoh2 = buatTabelSoalXml(2, [
-      { label: 'Bagian / Section', value: 'Hari 1 — Literasi Membaca' },
+      { label: 'Bagian / Section', value: 'Bagian 1 — Literasi Membaca' },
       { label: 'Bidang TKA (Literasi / Numerasi)', value: 'Literasi' },
       { label: 'Tipe Soal (PG / PGK / BS)', value: 'PGK' },
       { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Perpustakaan sekolah mencatat 75% siswa meminjam buku sains digital dan 60% aktif mengikuti klub literasi mingguan.' },
@@ -864,7 +873,7 @@ window.SI = (function () {
     ]);
 
     var contoh3 = buatTabelSoalXml(3, [
-      { label: 'Bagian / Section', value: 'Hari 2 — Numerasi & Geometri' },
+      { label: 'Bagian / Section', value: 'Bagian 2 — Numerasi & Geometri' },
       { label: 'Bidang TKA (Literasi / Numerasi)', value: 'Numerasi' },
       { label: 'Tipe Soal (PG / PGK / BS)', value: 'BS' },
       { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Perhatikan sifat-sifat bangun datar segitiga dan lingkaran ($\\pi \\approx \\frac{22}{7}$).' },
@@ -961,9 +970,46 @@ window.SI = (function () {
     return 'https://wa.me/' + d + (teks ? ('?text=' + encodeURIComponent(teks)) : '');
   }
 
+  var BRAND_PUB_KEY = 'sitka_branding_pub';
+  function brandingPub() {
+    var bootBr = Sesi.boot && Sesi.boot.branding;
+    if (bootBr) return bootBr;
+    try {
+      var raw = localStorage.getItem(BRAND_PUB_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) {}
+    return {};
+  }
+  function logoUrl() {
+    var br = brandingPub();
+    var p = (Sesi.boot && Sesi.boot.pengaturan && Sesi.boot.pengaturan.APP_LOGO_URL) || br.logo || '';
+    return p || './icons/icon-192x192.png';
+  }
+  function terapkanBranding(br) {
+    if (!br) return;
+    var info = { nama: br.nama || 'SI-TKA SMP/MTs', subjudul: br.subjudul || '', logo: br.logo || '' };
+    try { localStorage.setItem(BRAND_PUB_KEY, JSON.stringify(info)); } catch (e) {}
+    var logo = info.logo || './icons/icon-192x192.png';
+    document.querySelectorAll('.sb-brand img, .auth-brand img, #pwaBanner img, #daruratLogoImg').forEach(function (img) {
+      img.src = logo;
+    });
+    document.querySelectorAll('.auth-brand span').forEach(function (sp) { sp.textContent = info.nama; });
+    document.querySelectorAll('.sb-brand-txt strong').forEach(function (st) { st.textContent = info.nama; });
+    var fav = document.querySelector('link[rel="icon"][sizes="192x192"]') || document.querySelector('link[rel="icon"]');
+    if (fav) fav.href = info.logo || './icons/icon-192x192.png';
+    var appleFav = document.querySelector('link[rel="apple-touch-icon"]');
+    if (appleFav) appleFav.href = info.logo || './icons/apple-touch-icon.png';
+    var svgFav = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+    if (svgFav) svgFav.href = info.logo || './icons/favicon.svg';
+    if (info.nama && (!Router.aktif || Router.aktif.id === 'masuk')) {
+      document.title = info.nama + ' — Persiapan Ujian TKA';
+    }
+  }
+
   return {
     esc: esc, formatMath: formatMath, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
     urlAman: urlAman, urlEmbedVideo: urlEmbedVideo, kategoriList: kategoriList, renderOpsiKategori: renderOpsiKategori, linkWaAdmin: linkWaAdmin,
+    brandingPub: brandingPub, logoUrl: logoUrl, terapkanBranding: terapkanBranding,
     isDemoMode: isDemoMode, Toast: Toast, Modal: Modal, Sesi: Sesi, API: API, Data: Data, Q: Q, T: T,
     Router: Router, renderPagination: renderPagination, Charts: Charts, eksporCSV: eksporCSV,
     salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, kompresGambar: kompresGambar, buatQrisSvgDataUrl: buatQrisSvgDataUrl, buatTemplateSoalDocx: buatTemplateSoalDocx

@@ -12,6 +12,7 @@ window.SITKA_MOCK = (function () {
       pengaturan: {
         NAMA_INSTITUSI: 'SI-TKA SMP/MTs',
         SUBJUDUL_APP: 'Sistem Interaktif Persiapan Tes Kemampuan Akademik',
+        APP_LOGO_URL: '',
         APP_URL: location.origin + location.pathname,
         WA_ADMIN_KONTAK: '081234567890',
         INFO_PEMBAYARAN: 'Pindai QRIS unik Anda sesuai nominal tertera, lalu unggah tangkapan layar bukti transfer.',
@@ -258,7 +259,22 @@ window.SITKA_MOCK = (function () {
     }
 
     if (a === 'auth.config') {
-      return { ok: true, data: { appName: 'SI-TKA SMP/MTs', versi: '1.0.0', googleClientId: db.rahasia.GOOGLE_CLIENT_ID || '', pengaturan: db.pengaturan } };
+      return {
+        ok: true,
+        data: {
+          appName: 'SI-TKA SMP/MTs',
+          versi: '1.0.0',
+          googleClientId: db.rahasia.GOOGLE_CLIENT_ID || '',
+          logoUrl: db.pengaturan.APP_LOGO_URL || '',
+          branding: {
+            nama: db.pengaturan.NAMA_INSTITUSI || 'SI-TKA SMP/MTs',
+            subjudul: db.pengaturan.SUBJUDUL_APP || '',
+            logo: db.pengaturan.APP_LOGO_URL || '',
+            versi: '1.0.0'
+          },
+          pengaturan: db.pengaturan
+        }
+      };
     }
     if (a === 'auth.login') {
       var idn = String(p.email || p.username || '').trim().toLowerCase();
@@ -316,7 +332,26 @@ window.SITKA_MOCK = (function () {
         badge['murid-kode'] = db.transaksi.filter(function (t) { return t.user_id === user.id && t.status_bayar === 'Kode_Diterbitkan'; }).length;
       }
       var katsAktif = (db.kategori || []).filter(function (k) { return k.status === 'aktif'; }).sort(function (x, y) { return (x.urutan || 99) - (y.urutan || 99); });
-      return { ok: true, data: { me: user, darurat: false, menu: menu(user.role), badge: badge, notif_belum: notifBelum, kategori_mapel: katsAktif, branding: { nama: db.pengaturan.NAMA_INSTITUSI, subjudul: db.pengaturan.SUBJUDUL_APP, versi: '1.0.0' }, pengaturan: db.pengaturan } };
+      return { ok: true, data: { me: user, darurat: false, menu: menu(user.role), badge: badge, notif_belum: notifBelum, kategori_mapel: katsAktif, branding: { nama: db.pengaturan.NAMA_INSTITUSI, subjudul: db.pengaturan.SUBJUDUL_APP, logo: db.pengaturan.APP_LOGO_URL || '', versi: '1.0.0' }, pengaturan: db.pengaturan } };
+    }
+    if (a === 'auth.aktivasiAdminPermanen') {
+      var emAdm = String(p.email || '').trim().toLowerCase();
+      if (!p.nama_lengkap || !emAdm || String(p.password || '').length < 8) {
+        return { ok: false, error: { code: 'VALIDATION', message: 'Lengkapi nama, email valid, dan kata sandi min. 8 karakter.' } };
+      }
+      if (db.users.some(function (x) { return x.email.toLowerCase() === emAdm; })) {
+        return { ok: false, error: { code: 'DUPLICATE', message: 'Email tersebut sudah terdaftar.' } };
+      }
+      var admBaru = {
+        id: 'USR-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
+        nama_lengkap: p.nama_lengkap, email: emAdm, no_wa: p.no_wa || '',
+        asal_sekolah: p.asal_sekolah || 'Koordinator TKA', kelas: '-',
+        auth_provider: 'email', password: p.password, role: 'admin', status_aktif: 'aktif',
+        created_at: new Date().toISOString()
+      };
+      db.users.unshift(admBaru);
+      save(db);
+      return { ok: true, data: { user: admBaru, token: 'demo.' + admBaru.id } };
     }
     if (a === 'auth.updateProfil') {
       var uPr = db.users.find(function (x) { return x.id === user.id; });

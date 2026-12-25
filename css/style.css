@@ -285,7 +285,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
 }
-.sb-brand img { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; }
+.sb-brand img { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; object-fit: contain; background: rgba(255, 255, 255, 0.96); padding: 2px; }
 .sb-brand-txt { min-width: 0; }
 .sb-brand-txt strong {
   display: block; font-size: 15px; font-weight: 700; color: #FFFFFF;
@@ -551,7 +551,7 @@ a.sb-user:hover { background: rgba(255, 255, 255, 0.1); text-decoration: none; }
 }
 .auth-brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 15.5px; color: var(--primary); min-width: 0; }
 .auth-brand span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.auth-brand img { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
+.auth-brand img { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; object-fit: contain; }
 .auth-grid {
   flex: 1; max-width: 1140px; width: 100%; margin: 0 auto;
   padding: 20px 24px 48px;
@@ -1113,6 +1113,17 @@ a.sb-user:hover { background: rgba(255, 255, 255, 0.1); text-decoration: none; }
   display: inline-block; width: 10px; height: 10px; border-radius: 50%;
   flex-shrink: 0; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
 }
+.logo-upload-box {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 12px; background: var(--bg);
+  border: 1px dashed var(--border-strong); margin-bottom: 14px;
+}
+.logo-preview-wrap {
+  width: 56px; height: 56px; border-radius: 12px; background: #FFFFFF;
+  border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+  overflow: hidden; flex-shrink: 0; box-shadow: var(--shadow-sm);
+}
+.logo-preview-wrap img { width: 46px; height: 46px; object-fit: contain; }
 
 /* ---------- Kolom Aksi Tabel 1-Baris Anti-Wrap Desktop & Mobile ---------- */
 .td-actions { white-space: nowrap !important; width: 1%; vertical-align: middle; }

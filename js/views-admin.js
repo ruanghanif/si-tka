@@ -291,7 +291,7 @@
       function bukaModalFormSoal(pakets, soalEdit, defaultPaketId) {
         var s = soalEdit || {
           id: '', paket_id: defaultPaketId || (pakets[0] && pakets[0].id) || '',
-          section_nama: 'Hari 2 — Penalaran Numerasi', bidang_soal: 'Numerasi', tipe_soal: 'PG', pertanyaan_teks: '',
+          section_nama: 'Bagian 1 — Penalaran Numerasi', bidang_soal: 'Numerasi', tipe_soal: 'PG', pertanyaan_teks: '',
           opsi_a: '', opsi_b: '', opsi_c: '', opsi_d: '', opsi_e: '',
           kunci_jawaban: 'A', tingkat_kesulitan: 'Sedang', status_aktif: 'aktif', pembahasan: ''
         };
@@ -328,7 +328,7 @@
               '<div class="form-row-2">' +
                 '<div class="field"><label>Nama Section / Bagian</label><input class="input" id="slSec" value="' + esc(s.section_nama) + '"></div>' +
                 '<div class="form-row-2" style="gap:8px">' +
-                  '<div class="field"><label>Bidang TKA</label><select class="select" id="slBidang"><option value="Literasi"' + (bidangAwal === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option><option value="Numerasi"' + (bidangAwal === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option></select></div>' +
+                  '<div class="field"><label>Bidang TKA</label><select class="select" id="slBidang"><option value="Literasi"' + (bidangAwal === 'Literasi' ? ' selected' : '') + '>Literasi</option><option value="Numerasi"' + (bidangAwal === 'Numerasi' ? ' selected' : '') + '>Numerasi</option></select></div>' +
                   '<div class="field"><label>Kesulitan</label><select class="select" id="slDiff">' + ['Mudah', 'Sedang', 'Sulit'].map(function (d) { return '<option' + (s.tingkat_kesulitan === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div>' +
                 '</div>' +
               '</div>' +
@@ -554,8 +554,8 @@
               '<input class="input input-search" id="cariSoalDet" value="' + esc(qDet) + '" placeholder="Cari soal atau bagian dalam paket ini...">' +
               '<select class="select select-inline" id="fltBidDet">' +
                 '<option value="">Semua Bidang TKA</option>' +
-                '<option value="Literasi"' + (bidDet === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option>' +
-                '<option value="Numerasi"' + (bidDet === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option>' +
+                '<option value="Literasi"' + (bidDet === 'Literasi' ? ' selected' : '') + '>Literasi</option>' +
+                '<option value="Numerasi"' + (bidDet === 'Numerasi' ? ' selected' : '') + '>Numerasi</option>' +
               '</select>' +
               '<select class="select select-inline" id="fltStDet">' +
                 '<option value="">Semua Status</option>' +
@@ -745,7 +745,7 @@
         var ringkasan = res[0], pakets = res[1].items || [];
 
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Bank Soal & Impor Template Word / Google Docs</h1><p>Pilih kartu paket untuk mengelola soal <b>Literasi (Hari 1)</b>, <b>Numerasi (Hari 2)</b>, atau <b>Simulasi Mix</b> serta mengaktifkan/menonaktifkan soal.</p></div>' +
+          '<div class="page-head"><div><h1>Bank Soal & Impor Template Word / Google Docs</h1><p>Pilih kartu paket untuk mengelola soal <b>Literasi</b>, <b>Numerasi</b>, atau <b>Simulasi Mix</b> serta mengaktifkan/menonaktifkan soal.</p></div>' +
             '<div class="page-actions">' +
               '<button type="button" class="btn btn-secondary btn-sm" id="btnTambahSoal">' + Ikon('plus', 15) + '<span>Tambah Satuan</span></button>' +
               '<button type="button" class="btn btn-primary btn-sm" id="btnImporDocs">' + Ikon('upload', 15) + '<span>Impor Template Word / Docs</span></button>' +
@@ -755,8 +755,8 @@
             '<input class="input input-search" id="cariBank" value="' + esc(q) + '" placeholder="Filter nama paket, mapel, atau isi soal...">' +
             '<select class="select select-inline" id="fltFokusBank">' +
               '<option value="">Semua Fokus TKA</option>' +
-              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option>' +
-              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option>' +
+              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi</option>' +
+              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi</option>' +
               '<option value="Mix"' + (fokus === 'Mix' ? ' selected' : '') + '>Mix (Simulasi)</option>' +
             '</select>' +
             '<select class="select select-inline" id="fltTipeBank">' +
@@ -772,7 +772,7 @@
           (ringkasan.items.length
             ? '<div class="grid-cards">' + ringkasan.items.map(function (c, idx) {
                 var isPrem = c.tipe_akses === 'Premium';
-                var fkBadge = c.fokus_tka === 'Literasi' ? '<span class="badge badge-info">Literasi (Hari 1)</span>' : (c.fokus_tka === 'Numerasi' ? '<span class="badge badge-warn">Numerasi (Hari 2)</span>' : '<span class="badge badge-neutral">Simulasi Mix</span>');
+                var fkBadge = c.fokus_tka === 'Literasi' ? '<span class="badge badge-info">Literasi</span>' : (c.fokus_tka === 'Numerasi' ? '<span class="badge badge-warn">Numerasi</span>' : '<span class="badge badge-neutral">Simulasi Mix</span>');
                 var jmlAktif = c.jumlah_aktif !== undefined ? c.jumlah_aktif : c.jumlah_soal;
                 return '<article class="bank-card anim-card anim-d' + ((idx % 4) + 1) + (isPrem ? ' premium' : '') + '" data-buka-bank="' + esc(c.paket_id) + '" tabindex="0" role="button" aria-label="Kelola bank soal ' + esc(c.nama_paket) + '">' +
                   '<div class="card-head" style="margin-bottom:0"><h3 class="card-title" title="' + esc(c.nama_paket) + '">' + esc(c.nama_paket) + '</h3>' +
@@ -835,15 +835,15 @@
         var terpilih = {};
 
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda Transisi</h1><p>Atur paket khusus <b>Literasi (Hari 1)</b>, <b>Numerasi (Hari 2)</b>, atau <b>Simulasi Mix</b> beserta jeda antar-section.</p></div>' +
+          '<div class="page-head"><div><h1>Paket Latihan & Pengaturan Jeda Transisi</h1><p>Atur paket khusus <b>Literasi</b>, <b>Numerasi</b>, atau <b>Simulasi Mix</b> beserta jeda antar-section.</p></div>' +
             '<div class="page-actions"><button type="button" class="btn btn-primary btn-sm" id="btnTambahPaket">' + Ikon('plus', 15) + '<span>Buat Paket Baru</span></button></div>' +
           '</div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariPkAdm" value="' + esc(q) + '" placeholder="Cari nama paket atau mata pelajaran...">' +
             '<select class="select select-inline" id="fltFokusPkAdm">' +
               '<option value="">Semua Fokus TKA</option>' +
-              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi (Hari 1)</option>' +
-              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi (Hari 2)</option>' +
+              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi</option>' +
+              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi</option>' +
               '<option value="Mix"' + (fokus === 'Mix' ? ' selected' : '') + '>Simulasi Mix</option>' +
             '</select>' +
             '<select class="select select-inline" id="fltMapelPkAdm">' +
@@ -929,7 +929,7 @@
                 '<div class="form-row-2">' +
                   '<div class="field"><label>Nama Paket</label><input class="input" id="pkNama" value="' + esc(pk.nama_paket) + '" required></div>' +
                   '<div class="form-row-2" style="gap:8px">' +
-                    '<div class="field"><label>Fokus TKA (Standar Ujian)</label><select class="select" id="pkFokus"><option value="Literasi"' + (pk.fokus_tka === 'Literasi' ? ' selected' : '') + '>Literasi Saja (Hari 1)</option><option value="Numerasi"' + (pk.fokus_tka === 'Numerasi' ? ' selected' : '') + '>Numerasi Saja (Hari 2)</option><option value="Mix"' + ((!pk.fokus_tka || pk.fokus_tka === 'Mix') ? ' selected' : '') + '>Mix / Simulasi Lengkap</option></select></div>' +
+                    '<div class="field"><label>Fokus TKA (Standar Ujian)</label><select class="select" id="pkFokus"><option value="Literasi"' + (pk.fokus_tka === 'Literasi' ? ' selected' : '') + '>Literasi</option><option value="Numerasi"' + (pk.fokus_tka === 'Numerasi' ? ' selected' : '') + '>Numerasi</option><option value="Mix"' + ((!pk.fokus_tka || pk.fokus_tka === 'Mix') ? ' selected' : '') + '>Mix / Simulasi Lengkap</option></select></div>' +
                     '<div class="field"><label>Mata Pelajaran / Kategori</label><select class="select" id="pkMapel">' + SI.renderOpsiKategori(pk.mata_pelajaran) + '</select></div>' +
                   '</div>' +
                 '</div>' +
@@ -2331,14 +2331,21 @@
           '<div class="grid-2" style="margin-bottom:18px">' +
             '<form class="card" id="formProfilAdm">' +
               '<div class="card-head"><h3 class="card-title">Identitas Admin Saya</h3><span class="badge ' + (isDarurat ? 'badge-warn' : 'badge-info') + '">' + (isDarurat ? 'Mode Darurat' : esc(me.role || 'admin')) + '</span></div>' +
-              (isDarurat ? '<div class="badge badge-warn" style="margin-bottom:10px;white-space:normal">Anda masuk dengan akun darurat sistem. Anda bisa mengganti sandi darurat di sebelah kanan, atau tambah akun Admin pribadi di tabel bawah.</div>' : '') +
-              '<div class="field"><label>Nama Lengkap</label><input class="input" id="prNama" value="' + esc(me.nama_lengkap || '') + '"' + (isDarurat ? ' disabled' : ' required') + '></div>' +
+              (isDarurat
+                ? '<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:#92400E">' +
+                    '<strong>Anda sedang login menggunakan Mode Darurat (akun pemulihan sementara).</strong><br>' +
+                    '• Untuk keluar dari Mode Darurat dan mengubah identitas Anda, isi nama, email pribadi, & kata sandi baru di bawah lalu klik <b>Aktifkan Akun Admin Permanen</b> (sesi langsung berpindah dalam 1 klik).<br>' +
+                    '• Jika Anda sudah pernah membuat Admin di Daftar Administrator bawah, cukup klik <b>Keluar Akun</b> lalu masuk lewat halaman Masuk standar memakai email Admin tersebut.' +
+                  '</div>'
+                : '') +
+              '<div class="field"><label>Nama Lengkap</label><input class="input" id="prNama" value="' + esc(isDarurat ? 'Administrator SI-TKA' : (me.nama_lengkap || '')) + '" required></div>' +
               '<div class="form-row-2">' +
-                '<div class="field"><label>Email</label><input class="input" id="prEmail" type="email" value="' + esc(me.email || '') + '"' + (isDarurat ? ' disabled' : ' required') + '></div>' +
-                '<div class="field"><label>No. WhatsApp</label><input class="input" id="prWa" value="' + esc(me.no_wa || '') + '"' + (isDarurat ? ' disabled' : '') + '></div>' +
+                '<div class="field"><label>Email Login</label><input class="input" id="prEmail" type="email" value="' + esc(isDarurat ? '' : (me.email || '')) + '" placeholder="admin@sekolah.sch.id" required></div>' +
+                '<div class="field"><label>No. WhatsApp</label><input class="input" id="prWa" value="' + esc(me.no_wa || '') + '" placeholder="08xxxxxxxxxx"></div>' +
               '</div>' +
-              '<div class="field"><label>Unit / Jabatan / Asal Sekolah</label><input class="input" id="prUnit" value="' + esc(me.asal_sekolah || '') + '"' + (isDarurat ? ' disabled' : '') + '></div>' +
-              '<button type="submit" class="btn btn-primary"' + (isDarurat ? ' disabled' : '') + '>' + Ikon('check', 15) + '<span>Simpan Identitas Saya</span></button>' +
+              '<div class="field"><label>Unit / Jabatan / Asal Sekolah</label><input class="input" id="prUnit" value="' + esc(isDarurat ? 'Koordinator TKA' : (me.asal_sekolah || '')) + '"></div>' +
+              (isDarurat ? '<div class="field"><label>Kata Sandi Akun Admin Permanen (min. 8 karakter)</label><input class="input" id="prPassAktivasi" type="password" required placeholder="Minimal 8 karakter untuk login selanjutnya"></div>' : '') +
+              '<button type="submit" class="btn btn-primary">' + Ikon('check', 15) + '<span>' + (isDarurat ? 'Aktifkan & Pindah ke Akun Admin Permanen' : 'Simpan Identitas Saya') + '</span></button>' +
             '</form>' +
             '<div style="display:flex;flex-direction:column;gap:14px">' +
               '<form class="card" id="formUbahSandiAdm">' +
@@ -2352,7 +2359,7 @@
               '</form>' +
               '<div class="card">' +
                 '<div class="card-head" style="margin-bottom:6px"><h3 class="card-title">Akses Darurat Sistem (darurat)</h3><button type="button" class="btn btn-secondary btn-sm" id="btnResetDarurat">' + Ikon('rotate-ccw', 14) + '<span>Reset Sandi Darurat</span></button></div>' +
-                '<p style="font-size:12.5px;color:var(--muted);margin:0">Gunakan jika perlu membangkitkan ulang kata sandi darurat darurat via dashboard tanpa membuka Apps Script.</p>' +
+                '<p style="font-size:12.5px;color:var(--muted);margin:0">Gunakan jika perlu membangkitkan ulang kata sandi akses darurat via dashboard tanpa membuka Apps Script.</p>' +
                 '<div id="hasilDaruratReset" style="margin-top:10px"></div>' +
               '</div>' +
             '</div>' +
@@ -2386,20 +2393,27 @@
 
           document.getElementById('formProfilAdm').addEventListener('submit', function (e) {
             e.preventDefault();
-            if (isDarurat) return;
-            SI.T('auth.updateProfil', {
+            var aksiProfil = isDarurat ? 'auth.aktivasiAdminPermanen' : 'auth.updateProfil';
+            var payloadProfil = {
               nama_lengkap: document.getElementById('prNama').value.trim(),
               email: document.getElementById('prEmail').value.trim(),
               no_wa: document.getElementById('prWa').value.trim(),
               asal_sekolah: document.getElementById('prUnit').value.trim()
-            }, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+            };
+            if (isDarurat) {
+              var passAkt = document.getElementById('prPassAktivasi').value.trim();
+              if (passAkt.length < 8) { SI.Toast.warn('Kata sandi akun admin permanen minimal 8 karakter.'); return; }
+              payloadProfil.password = passAkt;
+            }
+            SI.T(aksiProfil, payloadProfil, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
               var d = r.data || r;
               var usr = d.user || d;
               if (d.token) SI.Sesi.simpan(d.token, usr);
               else SI.Sesi.simpan(SI.Sesi.token, usr);
               if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
               window.Shell.perbaruiMenu();
-              SI.Toast.ok('Identitas Admin berhasil diperbarui.');
+              SI.Data.hapusSemua();
+              SI.Toast.ok(isDarurat ? 'Akun Admin permanen aktif! Anda telah keluar dari Mode Darurat.' : 'Identitas Admin berhasil diperbarui.');
               SI.Router.muatUlang();
             }).catch(function (ex) { SI.Toast.err(ex.message); });
           });
@@ -2491,10 +2505,26 @@
         var rList = res.rahasia || [], p = res.pengaturan || {}, matriks = stNotif.matriks || {};
 
         var tabHtml = '';
+        var logoSaatIni = String(p.APP_LOGO_URL || '');
         if (tab === 'umum') {
+          var prevLogoSrc = logoSaatIni || './icons/icon-192x192.png';
+          var urlInpVal = /^data:/i.test(logoSaatIni) ? '' : logoSaatIni;
           tabHtml =
             '<form class="card" id="formSetUmum">' +
-              '<h3 class="card-title" style="margin-bottom:12px">Identitas Aplikasi & Akses Pendaftaran</h3>' +
+              '<h3 class="card-title" style="margin-bottom:12px">Identitas Aplikasi, Logo & Akses Pendaftaran</h3>' +
+              '<div class="logo-upload-box">' +
+                '<div class="logo-preview-wrap"><img id="prevLogoApp" src="' + esc(prevLogoSrc) + '" alt="Pratinjau Logo Aplikasi"></div>' +
+                '<div style="flex:1;min-width:220px">' +
+                  '<strong style="display:block;font-size:13.5px;margin-bottom:4px">Logo Aplikasi (Sidebar, Halaman Masuk & Ikon Tab)</strong>' +
+                  '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">' +
+                    '<input type="file" id="inFileLogo" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" id="btnPilihLogo">' + Ikon('upload', 14) + '<span>Unggah Logo</span></button>' +
+                    '<button type="button" class="btn btn-ghost btn-sm" id="btnResetLogo">' + Ikon('rotate-ccw', 14) + '<span>Reset Default</span></button>' +
+                    '<span class="field-hint" id="lblStatusLogo">' + (logoSaatIni ? (/^data:/i.test(logoSaatIni) ? 'Logo kustom terunggah' : 'Menggunakan URL kustom') : 'Logo bawaan SI-TKA') + '</span>' +
+                  '</div>' +
+                  '<input class="input" id="stLogoUrl" value="' + esc(urlInpVal) + '" placeholder="Atau tempel URL logo eksternal (https://.../logo.png)">' +
+                '</div>' +
+              '</div>' +
               '<div class="form-row-2">' +
                 '<div class="field"><label>Nama Institusi / Judul Aplikasi</label><input class="input" id="stNama" value="' + esc(p.NAMA_INSTITUSI || 'SI-TKA SMP/MTs') + '" required></div>' +
                 '<div class="field"><label>Subjudul Aplikasi</label><input class="input" id="stSubjudul" value="' + esc(p.SUBJUDUL_APP || '') + '" placeholder="Sistem Interaktif Persiapan Tes Kemampuan Akademik"></div>' +
@@ -2610,19 +2640,57 @@
 
           var fUmum = document.getElementById('formSetUmum');
           if (fUmum) {
+            var logoDraft = logoSaatIni;
+            var prevImg = document.getElementById('prevLogoApp');
+            var lblLogo = document.getElementById('lblStatusLogo');
+            var inFileLogo = document.getElementById('inFileLogo');
+            var inUrlLogo = document.getElementById('stLogoUrl');
+
+            document.getElementById('btnPilihLogo').addEventListener('click', function () { inFileLogo.click(); });
+            inFileLogo.addEventListener('change', function (e) {
+              var f = e.target.files && e.target.files[0];
+              if (!f) return;
+              SI.kompresGambar(f, 256, 30000, true).then(function (hasil) {
+                logoDraft = hasil.base64;
+                if (prevImg) prevImg.src = logoDraft;
+                if (inUrlLogo) inUrlLogo.value = '';
+                if (lblLogo) lblLogo.textContent = 'Siap disimpan: ' + f.name;
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+            document.getElementById('btnResetLogo').addEventListener('click', function () {
+              logoDraft = '';
+              if (inUrlLogo) inUrlLogo.value = '';
+              if (inFileLogo) inFileLogo.value = '';
+              if (prevImg) prevImg.src = './icons/icon-192x192.png';
+              if (lblLogo) lblLogo.textContent = 'Akan dikembalikan ke logo bawaan SI-TKA';
+            });
+            inUrlLogo.addEventListener('input', function () {
+              var v = inUrlLogo.value.trim();
+              logoDraft = v;
+              if (prevImg) prevImg.src = v || './icons/icon-192x192.png';
+              if (lblLogo) lblLogo.textContent = v ? 'Menggunakan URL kustom' : 'Logo bawaan SI-TKA';
+            });
+
             fUmum.addEventListener('submit', function (e) {
               e.preventDefault();
+              var urlKetik = inUrlLogo ? inUrlLogo.value.trim() : '';
+              var logoFinal = urlKetik ? urlKetik : (/^data:/i.test(logoDraft) ? logoDraft : '');
+              var namaBaru = document.getElementById('stNama').value.trim();
+              var subBaru = document.getElementById('stSubjudul').value.trim();
               SI.T('admin.rahasiaSimpan', {
                 pengaturan: {
-                  NAMA_INSTITUSI: document.getElementById('stNama').value.trim(),
-                  SUBJUDUL_APP: document.getElementById('stSubjudul').value.trim(),
+                  NAMA_INSTITUSI: namaBaru,
+                  SUBJUDUL_APP: subBaru,
+                  APP_LOGO_URL: logoFinal,
                   APP_URL: document.getElementById('stUrl').value.trim(),
                   WA_ADMIN_KONTAK: document.getElementById('stWaAdm').value.trim(),
                   PENDAFTARAN_BUKA: document.getElementById('stRegBuka').value,
                   INFO_PEMBAYARAN: document.getElementById('stInfoBayar').value.trim()
                 }
-              }).then(function () {
-                SI.Toast.ok('Pengaturan umum & pendaftaran disimpan.');
+              }, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+                if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
+                SI.terapkanBranding({ nama: namaBaru, subjudul: subBaru, logo: logoFinal });
+                SI.Toast.ok('Identitas, logo & pengaturan umum disimpan.');
                 SI.Data.hapusSemua();
                 SI.Router.muatUlang();
               }).catch(function (ex) { SI.Toast.err(ex.message); });

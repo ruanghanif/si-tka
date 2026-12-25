@@ -34,8 +34,8 @@
   }
 
   function labelFokusTka(fk) {
-    if (fk === 'Literasi') return '<span class="badge badge-info">Hari 1 • Literasi</span>';
-    if (fk === 'Numerasi') return '<span class="badge badge-warn">Hari 2 • Numerasi</span>';
+    if (fk === 'Literasi') return '<span class="badge badge-info">Literasi</span>';
+    if (fk === 'Numerasi') return '<span class="badge badge-warn">Numerasi</span>';
     return '<span class="badge badge-neutral">Simulasi Mix</span>';
   }
 
@@ -374,13 +374,13 @@
       return SI.Q('paket.list', { page: page, perPage: pp, q: q, tipe: tipe, mapel: mapel, fokus_tka: fokus }, { ttl: 5000 }).then(function (res) {
         if (ctx.basi()) return;
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Ruang Latihan & Simulasi Intensif TKA</h1><p>Pilih khusus soal <b>Literasi (Hari 1)</b>, <b>Numerasi (Hari 2)</b>, atau <b>Simulasi Mix (Keduanya)</b>.</p></div></div>' +
+          '<div class="page-head"><div><h1>Ruang Latihan & Simulasi Intensif TKA</h1><p>Pilih khusus soal <b>Literasi</b>, <b>Numerasi</b>, atau <b>Simulasi Mix (Keduanya)</b>.</p></div></div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariPaket" value="' + esc(q) + '" placeholder="Cari nama paket atau mapel...">' +
             '<select class="select select-inline" id="fltFokusPk">' +
               '<option value="">Semua Fokus TKA</option>' +
-              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi Saja (Hari 1)</option>' +
-              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi Saja (Hari 2)</option>' +
+              '<option value="Literasi"' + (fokus === 'Literasi' ? ' selected' : '') + '>Literasi</option>' +
+              '<option value="Numerasi"' + (fokus === 'Numerasi' ? ' selected' : '') + '>Numerasi</option>' +
               '<option value="Mix"' + (fokus === 'Mix' ? ' selected' : '') + '>Mix / Simulasi Lengkap</option>' +
             '</select>' +
             '<select class="select select-inline" id="fltMapelPk">' +
