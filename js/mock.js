@@ -46,6 +46,12 @@ window.SITKA_MOCK = (function () {
         { id: 'USR-001', nama_lengkap: 'Aisyah Putri Rahma', email: 'aisyah@smpn1.sch.id', no_wa: '081298765432', asal_sekolah: 'SMPN 1 Nusantara', kelas: '9A', auth_provider: 'email', password: 'Murid123!', role: 'murid', status_aktif: 'aktif', created_at: '2026-11-12T08:30:00Z' },
         { id: 'USR-002', nama_lengkap: 'Bagas Pratama', email: 'bagas@mtsn2.sch.id', no_wa: '085611223344', asal_sekolah: 'MTsN 2 Cendekia', kelas: '9B', auth_provider: 'google', password: '', role: 'murid', status_aktif: 'aktif', created_at: '2026-11-18T10:15:00Z' }
       ],
+      kategori: [
+        { id: 'KAT-NUM', nama_kategori: 'Penalaran Numerasi', kode_singkat: 'NUM', kelompok: 'Mata Pelajaran', deskripsi: 'Matematika, aljabar, geometri, perbandingan, dan analisis data TKA.', warna: '#1E3A8A', urutan: 1, status: 'aktif', updated_at: now },
+        { id: 'KAT-LIT', nama_kategori: 'Literasi Membaca', kode_singkat: 'LIT', kelompok: 'Mata Pelajaran', deskripsi: 'Pemahaman bacaan teks informasi, sastra, dan inferensi logis.', warna: '#0F766E', urutan: 2, status: 'aktif', updated_at: now },
+        { id: 'KAT-IPA', nama_kategori: 'Literasi Sains', kode_singkat: 'IPA', kelompok: 'Mata Pelajaran', deskripsi: 'Penalaran fisika, energi, biologi, dan eksperimen IPA SMP/MTs.', warna: '#0369A1', urutan: 3, status: 'aktif', updated_at: now },
+        { id: 'KAT-SIM', nama_kategori: 'Simulasi TKA Lengkap', kode_singkat: 'SIM', kelompok: 'Program Ujian', deskripsi: 'Paket simulasi TKA gabungan multi-section ber-jeda resmi.', warna: '#B45309', urutan: 4, status: 'aktif', updated_at: now }
+      ],
       materi: [
         {
           id: 'MAT-001', mata_pelajaran: 'Penalaran Numerasi', judul_materi: 'Strategi Cepat Aljabar & Perbandingan Bertingkat',
@@ -215,24 +221,26 @@ window.SITKA_MOCK = (function () {
   function menu(role) {
     if (role === 'admin') {
       return [
-        { id: 'admin-dashboard', label: 'Ringkasan', ikon: 'layout-dashboard' },
-        { id: 'admin-soal', label: 'Bank Soal & Impor', ikon: 'file-text' },
-        { id: 'admin-paket', label: 'Paket & Jeda TKA', ikon: 'layers' },
-        { id: 'admin-bayar', label: 'QRIS & Kode Akses', ikon: 'credit-card' },
-        { id: 'admin-laporan', label: 'Laporan & Ekspor', ikon: 'bar-chart-2' },
-        { id: 'admin-materi', label: 'Materi Belajar', ikon: 'book-open' },
-        { id: 'admin-murid', label: 'Akun Murid', ikon: 'users' },
-        { id: 'admin-wa', label: 'WA Fonnte & CRM', ikon: 'message-circle' },
-        { id: 'admin-doc', label: 'Doc Engine QR', ikon: 'award' },
-        { id: 'admin-pengaturan', label: 'Pengaturan', ikon: 'settings' }
+        { id: 'admin-dashboard', label: 'Ringkasan', ikon: 'layout-dashboard', grup: 'Utama' },
+        { id: 'admin-kategori', label: 'Kategori & Mapel', ikon: 'tag', grup: 'Akademik & Konten' },
+        { id: 'admin-materi', label: 'Materi Belajar', ikon: 'book-open', grup: 'Akademik & Konten' },
+        { id: 'admin-soal', label: 'Bank Soal & Impor', ikon: 'file-text', grup: 'Akademik & Konten' },
+        { id: 'admin-paket', label: 'Paket & Jeda TKA', ikon: 'layers', grup: 'Akademik & Konten' },
+        { id: 'admin-bayar', label: 'QRIS & Kode Akses', ikon: 'credit-card', grup: 'Transaksi & Rapor' },
+        { id: 'admin-laporan', label: 'Laporan & Ekspor', ikon: 'bar-chart-2', grup: 'Transaksi & Rapor' },
+        { id: 'admin-doc', label: 'Doc Engine QR', ikon: 'award', grup: 'Transaksi & Rapor' },
+        { id: 'admin-murid', label: 'Akun Murid', ikon: 'users', grup: 'Pengguna & Layanan' },
+        { id: 'admin-wa', label: 'WA Fonnte & CRM', ikon: 'message-circle', grup: 'Pengguna & Layanan' },
+        { id: 'admin-profil', label: 'Profil & Admin', ikon: 'user-check', grup: 'Akun & Sistem' },
+        { id: 'admin-pengaturan', label: 'Pengaturan', ikon: 'settings', grup: 'Akun & Sistem' }
       ];
     }
     return [
-      { id: 'murid-dashboard', label: 'Beranda', ikon: 'home' },
-      { id: 'murid-materi', label: 'Materi Belajar', ikon: 'book-open' },
-      { id: 'murid-paket', label: 'Latihan & Simulasi', ikon: 'clipboard-check' },
-      { id: 'murid-kode', label: 'Kode Akses Saya', ikon: 'key' },
-      { id: 'murid-riwayat', label: 'Riwayat & Nilai', ikon: 'trending-up' }
+      { id: 'murid-dashboard', label: 'Beranda', ikon: 'home', grup: 'Utama' },
+      { id: 'murid-materi', label: 'Materi Belajar', ikon: 'book-open', grup: 'Belajar & Ujian' },
+      { id: 'murid-paket', label: 'Latihan & Simulasi', ikon: 'clipboard-check', grup: 'Belajar & Ujian' },
+      { id: 'murid-riwayat', label: 'Riwayat & Nilai', ikon: 'trending-up', grup: 'Belajar & Ujian' },
+      { id: 'murid-kode', label: 'Kode Akses Saya', ikon: 'key', grup: 'Akses Premium' }
     ];
   }
 
@@ -301,7 +309,80 @@ window.SITKA_MOCK = (function () {
         notifBelum = db.notifikasi.filter(function (n) { return n.user_id === user.id && n.sudah_dibaca !== 'true'; }).length;
         badge['murid-kode'] = db.transaksi.filter(function (t) { return t.user_id === user.id && t.status_bayar === 'Kode_Diterbitkan'; }).length;
       }
-      return { ok: true, data: { me: user, menu: menu(user.role), badge: badge, notif_belum: notifBelum, branding: { nama: db.pengaturan.NAMA_INSTITUSI, subjudul: db.pengaturan.SUBJUDUL_APP, versi: '1.0.0' }, pengaturan: db.pengaturan } };
+      var katsAktif = (db.kategori || []).filter(function (k) { return k.status === 'aktif'; }).sort(function (x, y) { return (x.urutan || 99) - (y.urutan || 99); });
+      return { ok: true, data: { me: user, darurat: false, menu: menu(user.role), badge: badge, notif_belum: notifBelum, kategori_mapel: katsAktif, branding: { nama: db.pengaturan.NAMA_INSTITUSI, subjudul: db.pengaturan.SUBJUDUL_APP, versi: '1.0.0' }, pengaturan: db.pengaturan } };
+    }
+    if (a === 'auth.updateProfil') {
+      var uPr = db.users.find(function (x) { return x.id === user.id; });
+      if (!uPr) return { ok: false, error: { code: 'NOT_FOUND', message: 'Akun tidak ditemukan.' } };
+      if (p.email && db.users.some(function (x) { return x.email.toLowerCase() === String(p.email).toLowerCase() && x.id !== uPr.id; })) {
+        return { ok: false, error: { code: 'DUPLICATE', message: 'Email sudah dipakai akun lain.' } };
+      }
+      if (p.nama_lengkap) uPr.nama_lengkap = p.nama_lengkap;
+      if (p.email) uPr.email = String(p.email).toLowerCase();
+      if (p.no_wa !== undefined) uPr.no_wa = p.no_wa;
+      if (p.asal_sekolah !== undefined) uPr.asal_sekolah = p.asal_sekolah;
+      if (p.kelas !== undefined) uPr.kelas = p.kelas;
+      save(db);
+      return { ok: true, data: { user: uPr, token: 'demo.' + uPr.id } };
+    }
+    if (a === 'auth.ubahSandi') {
+      var uPw = db.users.find(function (x) { return x.id === user.id; });
+      if (!uPw) return { ok: false, error: { code: 'NOT_FOUND', message: 'Akun tidak ditemukan.' } };
+      if (uPw.password && p.password_lama !== uPw.password) return { ok: false, error: { code: 'AUTH_FAILED', message: 'Kata sandi lama tidak cocok.' } };
+      uPw.password = p.password_baru;
+      save(db);
+      return { ok: true, data: { berhasil: true, token: 'demo.' + uPw.id } };
+    }
+    if (a === 'admin.daruratReset') {
+      return { ok: true, data: { username: 'darurat', password_baru: 'DemoDr' + Math.floor(100000 + Math.random() * 900000) } };
+    }
+    if (a === 'kategori.list') {
+      var kq = String(p.q || '').toLowerCase();
+      var kAll = (db.kategori || []).slice().sort(function (x, y) { return (x.urutan || 99) - (y.urutan || 99); });
+      var kRows = kAll.filter(function (k) {
+        if (user.role === 'murid' && k.status !== 'aktif') return false;
+        if (p.kelompok && k.kelompok !== p.kelompok) return false;
+        if (user.role === 'admin' && p.status && k.status !== p.status) return false;
+        if (kq && (k.nama_kategori + ' ' + k.kode_singkat + ' ' + k.kelompok + ' ' + (k.deskripsi || '')).toLowerCase().indexOf(kq) === -1) return false;
+        return true;
+      }).map(function (k) {
+        var jm = db.materi.filter(function (m) { return m.mata_pelajaran === k.nama_kategori; }).length;
+        var jp = db.paket.filter(function (pk) { return pk.mata_pelajaran === k.nama_kategori; }).length;
+        return Object.assign({}, k, { jumlah_materi: jm, jumlah_paket: jp, total_dipakai: jm + jp });
+      });
+      var kRes = pag(kRows, p.page, p.perPage || 10);
+      kRes.ringkasan = {
+        total: kAll.length,
+        aktif: kAll.filter(function (k) { return k.status === 'aktif'; }).length,
+        nonaktif: kAll.filter(function (k) { return k.status !== 'aktif'; }).length,
+        dipakai: kRows.filter(function (k) { return k.total_dipakai > 0; }).length
+      };
+      return { ok: true, data: kRes };
+    }
+    if (a === 'kategori.simpan') {
+      var kIdx = (db.kategori || []).findIndex(function (k) { return k.id === p.id; });
+      if (kIdx > -1) {
+        var namaLama = db.kategori[kIdx].nama_kategori;
+        Object.assign(db.kategori[kIdx], p, { updated_at: new Date().toISOString() });
+        if (p.sinkronkan !== false && namaLama && p.nama_kategori && namaLama !== p.nama_kategori) {
+          db.materi.forEach(function (m) { if (m.mata_pelajaran === namaLama) m.mata_pelajaran = p.nama_kategori; });
+          db.paket.forEach(function (pk) { if (pk.mata_pelajaran === namaLama) pk.mata_pelajaran = p.nama_kategori; });
+        }
+        save(db);
+        return { ok: true, data: db.kategori[kIdx] };
+      }
+      var kNew = Object.assign({ id: 'KAT-' + Date.now().toString().slice(-4), status: 'aktif', warna: '#1E3A8A', kelompok: 'Mata Pelajaran', urutan: (db.kategori || []).length + 1, updated_at: new Date().toISOString() }, p);
+      db.kategori.push(kNew);
+      save(db);
+      return { ok: true, data: kNew };
+    }
+    if (a === 'kategori.hapus') {
+      var kIds = Array.isArray(p.ids) ? p.ids : (p.id ? [p.id] : []);
+      var k0 = db.kategori.length;
+      db.kategori = db.kategori.filter(function (k) { return kIds.indexOf(k.id) === -1; });
+      save(db);
+      return { ok: true, data: { dihapus: k0 - db.kategori.length } };
     }
     if (a === 'murid.dashboard') {
       var riw = db.riwayat.filter(function (r) { return r.user_id === user.id && r.status_pengerjaan === 'Selesai'; });
@@ -366,6 +447,7 @@ window.SITKA_MOCK = (function () {
       var pkList = db.paket.filter(function (pk) {
         if (p.status && pk.status !== p.status) return false;
         if (p.tipe && pk.tipe_akses !== p.tipe) return false;
+        if (p.mapel && pk.mata_pelajaran !== p.mapel) return false;
         if (p.jeda === 'ada' && (Number(pk.jeda_transisi_menit) || 0) <= 0) return false;
         if (p.jeda === 'tanpa' && (Number(pk.jeda_transisi_menit) || 0) > 0) return false;
         if (pq && (pk.nama_paket + ' ' + pk.mata_pelajaran).toLowerCase().indexOf(pq) === -1) return false;

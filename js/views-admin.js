@@ -52,6 +52,221 @@
     }
   });
 
+  // ---------- 1B. KATEGORI & MATA PELAJARAN TERSINKRON (CRUD, FILTER, PAGINATION, PILIH & HAPUS MASSAL) ----------
+  SI.Router.daftar('admin-kategori', {
+    judul: 'Kategori & Mata Pelajaran',
+    role: 'admin',
+    kerangka: 'tabel',
+    muat: function () { return [['kategori.list', { page: 1, perPage: 10 }]]; },
+    render: function (ctx) {
+      var page = ctx.st.page || 1;
+      var q = ctx.st.q || '';
+      var kelompok = ctx.st.kelompok || '';
+      var status = ctx.st.status || '';
+      var terpilih = {};
+
+      return SI.Q('kategori.list', { page: page, perPage: 10, q: q, kelompok: kelompok, status: status }).then(function (res) {
+        if (ctx.basi()) return;
+        var rk = res.ringkasan || {};
+        var warnaPreset = ['#1E3A8A', '#0F766E', '#0369A1', '#B45309', '#7C3AED', '#BE123C', '#047857', '#334155'];
+
+        function bukaModalKategori(item) {
+          var isEdit = !!(item && item.id);
+          var wCur = (item && item.warna) || '#1E3A8A';
+          SI.Modal.buka({
+            judul: isEdit ? 'Edit Kategori / Mata Pelajaran' : 'Tambah Kategori / Mata Pelajaran Baru',
+            html:
+              '<form id="formKat">' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Nama Kategori / Mapel</label><input class="input" id="ktNama" value="' + esc((item && item.nama_kategori) || '') + '" required placeholder="Contoh: Penalaran Numerasi"></div>' +
+                  '<div class="field"><label>Kode Singkat</label><input class="input mono" id="ktKode" value="' + esc((item && item.kode_singkat) || '') + '" placeholder="NUM" maxlength="10"></div>' +
+                '</div>' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Kelompok Layanan</label><select class="select" id="ktKel">' +
+                    ['Mata Pelajaran', 'Program Ujian', 'Materi Pengayaan', 'Lainnya'].map(function (kl) {
+                      return '<option value="' + esc(kl) + '"' + ((item && item.kelompok === kl) ? ' selected' : '') + '>' + esc(kl) + '</option>';
+                    }).join('') +
+                  '</select></div>' +
+                  '<div class="form-row-2" style="gap:8px">' +
+                    '<div class="field"><label>Urutan</label><input class="input" id="ktUrutan" type="number" min="1" value="' + esc((item && item.urutan) || 1) + '"></div>' +
+                    '<div class="field"><label>Status</label><select class="select" id="ktStatus"><option value="aktif"' + ((!item || item.status === 'aktif') ? ' selected' : '') + '>Aktif</option><option value="nonaktif"' + ((item && item.status === 'nonaktif') ? ' selected' : '') + '>Nonaktif</option></select></div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="field"><label>Warna Label</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+                  '<input class="input mono" id="ktWarna" value="' + esc(wCur) + '" style="width:110px">' +
+                  warnaPreset.map(function (w) {
+                    return '<button type="button" data-pick-warna="' + w + '" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;background:' + w + ';cursor:pointer" title="' + w + '"></button>';
+                  }).join('') +
+                '</div></div>' +
+                '<div class="field"><label>Deskripsi Singkat</label><textarea class="textarea" id="ktDesk" placeholder="Keterangan cakupan kategori ini...">' + esc((item && item.deskripsi) || '') + '</textarea></div>' +
+                (isEdit ? '<div class="field"><label><input type="checkbox" id="ktSync" checked> Otomatis perbarui nama kategori ini pada seluruh Materi & Paket Ujian yang memakainya</label></div>' : '') +
+                '<button type="submit" class="btn btn-primary btn-block">' + (isEdit ? 'Simpan Perubahan Kategori' : 'Simpan Kategori Baru') + '</button>' +
+              '</form>',
+            onReady: function () {
+              document.querySelectorAll('[data-pick-warna]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                  document.getElementById('ktWarna').value = btn.getAttribute('data-pick-warna');
+                });
+              });
+              document.getElementById('formKat').addEventListener('submit', function (e) {
+                e.preventDefault();
+                SI.T('kategori.simpan', {
+                  id: item ? item.id : undefined,
+                  nama_kategori: document.getElementById('ktNama').value.trim(),
+                  kode_singkat: document.getElementById('ktKode').value.trim(),
+                  kelompok: document.getElementById('ktKel').value,
+                  urutan: Number(document.getElementById('ktUrutan').value) || 1,
+                  status: document.getElementById('ktStatus').value,
+                  warna: document.getElementById('ktWarna').value.trim(),
+                  deskripsi: document.getElementById('ktDesk').value.trim(),
+                  sinkronkan: document.getElementById('ktSync') ? document.getElementById('ktSync').checked : true
+                }, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+                  if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
+                  SI.Toast.ok(isEdit ? 'Kategori diperbarui & tersinkron.' : 'Kategori baru tersinkron di seluruh layanan!');
+                  SI.Modal.tutup();
+                  SI.Router.muatUlang();
+                }).catch(function (ex) { SI.Toast.err(ex.message); });
+              });
+            }
+          });
+        }
+
+        ctx.el.innerHTML =
+          '<div class="page-head"><div><h1>Kategori & Mata Pelajaran Tersinkron</h1><p>Daftar kategori ini otomatis muncul pada form Materi Belajar, Paket Soal TKA, Bank Soal, dan filter Murid.</p></div>' +
+            '<div class="page-actions"><button type="button" class="btn btn-primary btn-sm" id="btnNewKategori">' + Ikon('plus', 15) + '<span>Tambah Kategori</span></button></div>' +
+          '</div>' +
+          '<div class="grid-kpi">' +
+            '<div class="kpi-card kpi-tone-blue"><div class="kpi-ico">' + Ikon('tag', 20) + '</div><div class="kpi-body"><div class="kpi-label">Total Kategori</div><div class="kpi-val">' + (rk.total || res.meta.total || 0) + '</div></div></div>' +
+            '<div class="kpi-card kpi-tone-green"><div class="kpi-ico green">' + Ikon('check', 20) + '</div><div class="kpi-body"><div class="kpi-label">Status Aktif</div><div class="kpi-val">' + (rk.aktif || 0) + '</div></div></div>' +
+            '<div class="kpi-card kpi-tone-amber"><div class="kpi-ico amber">' + Ikon('layers', 20) + '</div><div class="kpi-body"><div class="kpi-label">Dipakai Layanan</div><div class="kpi-val">' + (rk.dipakai || 0) + '</div></div></div>' +
+            '<div class="kpi-card kpi-tone-slate"><div class="kpi-ico slate">' + Ikon('lock', 20) + '</div><div class="kpi-body"><div class="kpi-label">Nonaktif</div><div class="kpi-val">' + (rk.nonaktif || 0) + '</div></div></div>' +
+          '</div>' +
+          '<div class="toolbar"><div class="toolbar-group">' +
+            '<input class="input input-search" id="cariKat" value="' + esc(q) + '" placeholder="Cari nama, kode, atau deskripsi kategori...">' +
+            '<select class="select select-inline" id="fltKatKel">' +
+              '<option value="">Semua Kelompok</option>' +
+              ['Mata Pelajaran', 'Program Ujian', 'Materi Pengayaan', 'Lainnya'].map(function (kl) {
+                return '<option value="' + esc(kl) + '"' + (kelompok === kl ? ' selected' : '') + '>' + esc(kl) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<select class="select select-inline" id="fltKatStatus">' +
+              '<option value="">Semua Status</option>' +
+              '<option value="aktif"' + (status === 'aktif' ? ' selected' : '') + '>Aktif</option>' +
+              '<option value="nonaktif"' + (status === 'nonaktif' ? ' selected' : '') + '>Nonaktif</option>' +
+            '</select>' +
+          '</div></div>' +
+          '<div class="bulk-bar" id="bulkBarKat" hidden>' +
+            '<span id="bulkTxtKat" style="font-weight:600;font-size:13.5px">0 kategori dipilih</span>' +
+            '<div style="display:flex;gap:8px">' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="btnBatalKat">Batal Pilih</button>' +
+              '<button type="button" class="btn btn-danger btn-sm" id="btnHapusMassalKat">' + Ikon('trash', 14) + '<span>Hapus Terpilih</span></button>' +
+            '</div>' +
+          '</div>' +
+          (res.items.length
+            ? '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+                '<th style="width:42px"><input type="checkbox" id="chkAllKat" aria-label="Pilih semua kategori"></th>' +
+                '<th>Nama Kategori & Deskripsi</th><th>Kode</th><th>Kelompok</th><th>Pemakaian</th><th>Urutan</th><th>Status</th><th>Aksi</th>' +
+              '</tr></thead><tbody>' +
+              res.items.map(function (k) {
+                return '<tr>' +
+                  '<td><input type="checkbox" data-chk-kat="' + esc(k.id) + '" aria-label="Pilih kategori ' + esc(k.nama_kategori) + '"></td>' +
+                  '<td><div style="display:flex;align-items:center;gap:8px"><span class="kat-dot" style="background:' + esc(k.warna || '#1E3A8A') + '"></span><strong>' + esc(k.nama_kategori) + '</strong></div>' +
+                    (k.deskripsi ? '<div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(k.deskripsi) + '</div>' : '') + '</td>' +
+                  '<td><span class="badge badge-neutral mono">' + esc(k.kode_singkat || '-') + '</span></td>' +
+                  '<td><span class="badge badge-info">' + esc(k.kelompok || 'Mata Pelajaran') + '</span></td>' +
+                  '<td style="font-size:12.5px">' + (k.jumlah_materi || 0) + ' Materi • ' + (k.jumlah_paket || 0) + ' Paket</td>' +
+                  '<td class="mono">#' + esc(k.urutan || 1) + '</td>' +
+                  '<td><span class="badge ' + (k.status === 'aktif' ? 'badge-ok' : 'badge-danger') + '">' + esc(k.status) + '</span></td>' +
+                  '<td><div style="display:flex;gap:6px;flex-wrap:nowrap">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" data-edit-kat="' + esc(k.id) + '">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
+                    '<button type="button" class="btn btn-ghost btn-sm" data-tog-kat="' + esc(k.id) + '">' + (k.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
+                    '<button type="button" class="btn btn-danger btn-sm" data-del-kat="' + esc(k.id) + '" aria-label="Hapus kategori">' + Ikon('trash', 14) + '</button>' +
+                  '</div></td>' +
+                '</tr>';
+              }).join('') +
+            '</tbody></table></div>' + SI.renderPagination(res.meta, 'kat')
+            : '<div class="empty-state"><div class="empty-ico">' + Ikon('tag', 24) + '</div><h3>Kategori Tidak Ditemukan</h3><p>Tambahkan kategori baru atau ubah filter pencarian.</p></div>');
+
+        ctx.nanti(function () {
+          function segarkanBulkKat() {
+            var ids = Object.keys(terpilih);
+            var bar = document.getElementById('bulkBarKat');
+            if (!bar) return;
+            bar.hidden = ids.length === 0;
+            document.getElementById('bulkTxtKat').textContent = ids.length + ' kategori dipilih';
+          }
+          var chkAll = document.getElementById('chkAllKat');
+          if (chkAll) {
+            chkAll.addEventListener('change', function () {
+              ctx.el.querySelectorAll('[data-chk-kat]').forEach(function (c) {
+                c.checked = chkAll.checked;
+                var id = c.getAttribute('data-chk-kat');
+                if (chkAll.checked) terpilih[id] = 1; else delete terpilih[id];
+              });
+              segarkanBulkKat();
+            });
+          }
+          ctx.el.querySelectorAll('[data-chk-kat]').forEach(function (c) {
+            c.addEventListener('change', function () {
+              var id = c.getAttribute('data-chk-kat');
+              if (c.checked) terpilih[id] = 1; else delete terpilih[id];
+              segarkanBulkKat();
+            });
+          });
+          document.getElementById('btnBatalKat').addEventListener('click', function () {
+            terpilih = {};
+            ctx.el.querySelectorAll('[data-chk-kat], #chkAllKat').forEach(function (c) { c.checked = false; });
+            segarkanBulkKat();
+          });
+          document.getElementById('btnHapusMassalKat').addEventListener('click', function () {
+            var ids = Object.keys(terpilih);
+            if (!ids.length) return;
+            if (!confirm('Hapus ' + ids.length + ' kategori terpilih secara permanen?')) return;
+            SI.T('kategori.hapus', { ids: ids }, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+              if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
+              SI.Toast.ok((r.data ? r.data.dihapus : ids.length) + ' kategori dihapus.');
+              SI.Router.muatUlang();
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          });
+
+          document.getElementById('cariKat').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltKatKel').addEventListener('change', function (e) { ctx.st.kelompok = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          document.getElementById('fltKatStatus').addEventListener('change', function (e) { ctx.st.status = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          document.getElementById('btnNewKategori').addEventListener('click', function () { bukaModalKategori(null); });
+          ctx.el.querySelectorAll('[data-edit-kat]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var it = res.items.find(function (x) { return x.id === b.getAttribute('data-edit-kat'); });
+              if (it) bukaModalKategori(it);
+            });
+          });
+          ctx.el.querySelectorAll('[data-tog-kat]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var it = res.items.find(function (x) { return x.id === b.getAttribute('data-tog-kat'); });
+              if (!it) return;
+              SI.T('kategori.simpan', Object.assign({}, it, { status: it.status === 'aktif' ? 'nonaktif' : 'aktif', sinkronkan: false }), { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+                if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
+                SI.Toast.ok('Status kategori diperbarui.');
+                SI.Router.muatUlang();
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+          });
+          ctx.el.querySelectorAll('[data-del-kat]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var id = b.getAttribute('data-del-kat');
+              if (!confirm('Hapus kategori ini secara permanen?')) return;
+              SI.T('kategori.hapus', { id: id }, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+                if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
+                SI.Toast.ok('Kategori berhasil dihapus.');
+                SI.Router.muatUlang();
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+          });
+          ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+        });
+      });
+    }
+  });
+
   // ---------- 2. BANK SOAL (CARD RINGKAS & ELEGAN) & IMPOR WORD / GOOGLE DOCS ----------
   SI.Router.daftar('admin-soal', {
     judul: 'Bank Soal & Impor Word/Docs',
@@ -531,8 +746,8 @@
     kerangka: 'tabel',
     muat: function () { return [['paket.list', { page: 1, perPage: 10 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', status = ctx.st.status || '', jeda = ctx.st.jeda || '';
-      return SI.Q('paket.list', { page: page, perPage: 10, q: q, tipe: tipe, status: status, jeda: jeda }).then(function (res) {
+      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', status = ctx.st.status || '', jeda = ctx.st.jeda || '', mapel = ctx.st.mapel || '';
+      return SI.Q('paket.list', { page: page, perPage: 10, q: q, tipe: tipe, status: status, jeda: jeda, mapel: mapel }).then(function (res) {
         if (ctx.basi()) return;
         var terpilih = {};
 
@@ -542,6 +757,9 @@
           '</div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariPkAdm" value="' + esc(q) + '" placeholder="Cari nama paket atau mata pelajaran...">' +
+            '<select class="select select-inline" id="fltMapelPkAdm">' +
+              SI.renderOpsiKategori(mapel, 'Semua Kategori/Mapel') +
+            '</select>' +
             '<select class="select select-inline" id="fltTipePk">' +
               '<option value="">Semua Akses</option>' +
               '<option value="Gratis"' + (tipe === 'Gratis' ? ' selected' : '') + '>Gratis</option>' +
@@ -606,7 +824,8 @@
         }
 
         function bukaFormPaket(pk) {
-          pk = pk || { nama_paket: '', mata_pelajaran: 'Simulasi TKA Lengkap', deskripsi: '', tipe_akses: 'Premium', harga_dasar: 50000, durasi_total_menit: 120, jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', status: 'aktif' };
+          var defKat = (SI.kategoriList()[0] && SI.kategoriList()[0].nama_kategori) || 'Simulasi TKA Lengkap';
+          pk = pk || { nama_paket: '', mata_pelajaran: defKat, deskripsi: '', tipe_akses: 'Premium', harga_dasar: 50000, durasi_total_menit: 120, jeda_transisi_menit: 60, cakupan_jeda: 'antar_section', status: 'aktif' };
           SI.Modal.buka({
             judul: pk.id ? 'Edit Paket Latihan' : 'Buat Paket Latihan / Simulasi TKA',
             besar: true,
@@ -614,7 +833,7 @@
               '<form id="formPaket">' +
                 '<div class="form-row-2">' +
                   '<div class="field"><label>Nama Paket</label><input class="input" id="pkNama" value="' + esc(pk.nama_paket) + '" required></div>' +
-                  '<div class="field"><label>Mata Pelajaran / Kategori</label><input class="input" id="pkMapel" value="' + esc(pk.mata_pelajaran) + '"></div>' +
+                  '<div class="field"><label>Mata Pelajaran / Kategori</label><select class="select" id="pkMapel">' + SI.renderOpsiKategori(pk.mata_pelajaran) + '</select></div>' +
                 '</div>' +
                 '<div class="field"><label>Deskripsi Ringkas</label><textarea class="textarea" id="pkDesk">' + esc(pk.deskripsi) + '</textarea></div>' +
                 '<div class="form-row-2">' +
@@ -653,6 +872,7 @@
         ctx.nanti(function () {
           document.getElementById('btnTambahPaket').addEventListener('click', function () { bukaFormPaket(); });
           document.getElementById('cariPkAdm').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltMapelPkAdm').addEventListener('change', function (e) { ctx.st.mapel = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltTipePk').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltStatusPk').addEventListener('change', function (e) { ctx.st.status = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltJedaPk').addEventListener('change', function (e) { ctx.st.jeda = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
@@ -1144,10 +1364,8 @@
             html:
               '<form id="formMat">' +
                 '<div class="form-row-2">' +
-                  '<div class="field"><label>Mata Pelajaran</label><select class="select" id="mtMapel">' +
-                    ['Penalaran Numerasi', 'Literasi Membaca', 'Literasi Sains', 'Simulasi TKA Lengkap'].map(function (mp) {
-                      return '<option value="' + esc(mp) + '"' + ((item && item.mata_pelajaran === mp) ? ' selected' : '') + '>' + esc(mp) + '</option>';
-                    }).join('') +
+                  '<div class="field"><label>Mata Pelajaran / Kategori</label><select class="select" id="mtMapel">' +
+                    SI.renderOpsiKategori(item && item.mata_pelajaran) +
                   '</select></div>' +
                   '<div class="form-row-2" style="gap:8px">' +
                     '<div class="field"><label>Urutan</label><input class="input" id="mtUrutan" type="number" min="1" value="' + esc((item && item.urutan) || 1) + '"></div>' +
@@ -1256,11 +1474,7 @@
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariAdmMat" value="' + esc(q) + '" placeholder="Cari judul atau ringkasan...">' +
             '<select class="select select-inline" id="fltAdmMapel">' +
-              '<option value="">Semua Mapel</option>' +
-              '<option value="Penalaran Numerasi"' + (mapel === 'Penalaran Numerasi' ? ' selected' : '') + '>Penalaran Numerasi</option>' +
-              '<option value="Literasi Membaca"' + (mapel === 'Literasi Membaca' ? ' selected' : '') + '>Literasi Membaca</option>' +
-              '<option value="Literasi Sains"' + (mapel === 'Literasi Sains' ? ' selected' : '') + '>Literasi Sains</option>' +
-              '<option value="Simulasi TKA Lengkap"' + (mapel === 'Simulasi TKA Lengkap' ? ' selected' : '') + '>Simulasi TKA</option>' +
+              SI.renderOpsiKategori(mapel, 'Semua Kategori/Mapel') +
             '</select>' +
             '<select class="select select-inline" id="fltAdmMatStatus">' +
               '<option value="">Semua Status</option>' +
@@ -1874,6 +2088,235 @@
                     .catch(function (ex) { SI.Toast.err(ex.message); });
                 });
               }
+            });
+          });
+          ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
+        });
+      });
+    }
+  });
+
+  // ---------- 9B. PROFIL ADMIN, GANTI/RESET SANDI & MANAJEMEN ADMIN ----------
+  SI.Router.daftar('admin-profil', {
+    judul: 'Profil & Manajemen Admin',
+    role: 'admin',
+    muat: function () { return [['admin.users', { page: 1, perPage: 10, role: 'admin' }]]; },
+    render: function (ctx) {
+      var page = ctx.st.page || 1;
+      var q = ctx.st.q || '';
+      var me = SI.Sesi.me || {};
+      var boot = SI.Sesi.boot || {};
+      var isDarurat = !!(boot.darurat || me.id === 'ADM-DARURAT' || me.auth_provider === 'darurat');
+
+      return SI.Q('admin.users', { page: page, perPage: 10, role: 'admin', q: q }).then(function (res) {
+        if (ctx.basi()) return;
+
+        function bukaModalAdmin(adm) {
+          var isEdit = !!(adm && adm.id);
+          SI.Modal.buka({
+            judul: isEdit ? 'Edit Data Administrator' : 'Tambah Administrator Baru',
+            html:
+              '<form id="formAdmUser">' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Nama Lengkap</label><input class="input" id="amNama" value="' + esc((adm && adm.nama_lengkap) || '') + '" required placeholder="Nama Administrator"></div>' +
+                  '<div class="field"><label>Email Login</label><input class="input" id="amEmail" type="email" value="' + esc((adm && adm.email) || '') + '" required placeholder="admin@sekolah.sch.id"></div>' +
+                '</div>' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>No. WhatsApp</label><input class="input" id="amWa" value="' + esc((adm && adm.no_wa) || '') + '" placeholder="08xxxxxxxxxx"></div>' +
+                  '<div class="field"><label>Unit / Jabatan / Sekolah</label><input class="input" id="amUnit" value="' + esc((adm && adm.asal_sekolah) || 'Koordinator TKA') + '"></div>' +
+                '</div>' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Status Akun</label><select class="select" id="amStatus"><option value="aktif"' + ((!adm || adm.status_aktif === 'aktif') ? ' selected' : '') + '>Aktif</option><option value="nonaktif"' + ((adm && adm.status_aktif === 'nonaktif') ? ' selected' : '') + '>Nonaktif</option></select></div>' +
+                  '<div class="field"><label>' + (isEdit ? 'Kata Sandi Baru (Opsional)' : 'Kata Sandi Awal (Opsional, acak jika kosong)') + '</label><input class="input mono" id="amPass" placeholder="Min. 8 karakter"></div>' +
+                '</div>' +
+                '<button type="submit" class="btn btn-primary btn-block">' + (isEdit ? 'Simpan Perubahan Admin' : 'Daftarkan Admin Baru') + '</button>' +
+              '</form>',
+            onReady: function () {
+              document.getElementById('formAdmUser').addEventListener('submit', function (e) {
+                e.preventDefault();
+                SI.T('admin.userSimpan', {
+                  id: adm ? adm.id : undefined,
+                  nama_lengkap: document.getElementById('amNama').value.trim(),
+                  email: document.getElementById('amEmail').value.trim(),
+                  no_wa: document.getElementById('amWa').value.trim(),
+                  asal_sekolah: document.getElementById('amUnit').value.trim(),
+                  kelas: '-',
+                  role: 'admin',
+                  status_aktif: document.getElementById('amStatus').value,
+                  password: document.getElementById('amPass').value.trim()
+                }).then(function (r) {
+                  SI.Modal.tutup();
+                  if (!isEdit && r.sandi_awal) {
+                    SI.Modal.buka({
+                      judul: 'Admin Baru Siap Digunakan',
+                      html: '<p style="margin-top:0">Catat atau salin kredensial login Administrator berikut:</p>' +
+                        '<div class="card" style="background:var(--bg)">' +
+                          '<div><strong>Email:</strong> <span class="mono">' + esc(r.user.email) + '</span></div>' +
+                          '<div style="margin-top:6px"><strong>Kata Sandi:</strong> <span class="mono" style="font-weight:700;color:var(--primary)">' + esc(r.sandi_awal) + '</span></div>' +
+                        '</div>',
+                      footer: '<button type="button" class="btn btn-primary" id="btnCopyAdmNew">' + Ikon('copy', 14) + '<span>Salin Info Login</span></button>',
+                      onReady: function () {
+                        document.getElementById('btnCopyAdmNew').addEventListener('click', function () {
+                          SI.salinTeks('Admin SI-TKA\nEmail: ' + r.user.email + '\nKata Sandi: ' + r.sandi_awal, 'Kredensial Admin');
+                        });
+                      }
+                    });
+                  } else {
+                    SI.Toast.ok('Data Administrator diperbarui.');
+                  }
+                  SI.Router.muatUlang();
+                }).catch(function (ex) { SI.Toast.err(ex.message); });
+              });
+            }
+          });
+        }
+
+        ctx.el.innerHTML =
+          '<div class="page-head"><div><h1>Profil Admin, Reset Sandi & Manajemen Administrator</h1><p>Kelola identitas Anda sendiri, ganti kata sandi, reset akses darurat, dan atur tim Administrator.</p></div>' +
+            '<div class="page-actions"><button type="button" class="btn btn-primary btn-sm" id="btnTambahAdmin">' + Ikon('user-plus', 15) + '<span>Tambah Admin</span></button></div>' +
+          '</div>' +
+          '<div class="grid-2" style="margin-bottom:18px">' +
+            '<form class="card" id="formProfilAdm">' +
+              '<div class="card-head"><h3 class="card-title">Identitas Admin Saya</h3><span class="badge ' + (isDarurat ? 'badge-warn' : 'badge-info') + '">' + (isDarurat ? 'Mode Darurat' : esc(me.role || 'admin')) + '</span></div>' +
+              (isDarurat ? '<div class="badge badge-warn" style="margin-bottom:10px;white-space:normal">Anda masuk dengan akun darurat sistem. Anda bisa mengganti sandi darurat di sebelah kanan, atau tambah akun Admin pribadi di tabel bawah.</div>' : '') +
+              '<div class="field"><label>Nama Lengkap</label><input class="input" id="prNama" value="' + esc(me.nama_lengkap || '') + '"' + (isDarurat ? ' disabled' : ' required') + '></div>' +
+              '<div class="form-row-2">' +
+                '<div class="field"><label>Email</label><input class="input" id="prEmail" type="email" value="' + esc(me.email || '') + '"' + (isDarurat ? ' disabled' : ' required') + '></div>' +
+                '<div class="field"><label>No. WhatsApp</label><input class="input" id="prWa" value="' + esc(me.no_wa || '') + '"' + (isDarurat ? ' disabled' : '') + '></div>' +
+              '</div>' +
+              '<div class="field"><label>Unit / Jabatan / Asal Sekolah</label><input class="input" id="prUnit" value="' + esc(me.asal_sekolah || '') + '"' + (isDarurat ? ' disabled' : '') + '></div>' +
+              '<button type="submit" class="btn btn-primary"' + (isDarurat ? ' disabled' : '') + '>' + Ikon('check', 15) + '<span>Simpan Identitas Saya</span></button>' +
+            '</form>' +
+            '<div style="display:flex;flex-direction:column;gap:14px">' +
+              '<form class="card" id="formUbahSandiAdm">' +
+                '<h3 class="card-title" style="margin-bottom:10px">Ganti / Reset Kata Sandi Saya</h3>' +
+                '<div class="field"><label>Kata Sandi Saat Ini</label><input class="input" id="pwLama" type="password" placeholder="Masukkan sandi yang sedang dipakai" required></div>' +
+                '<div class="form-row-2">' +
+                  '<div class="field"><label>Kata Sandi Baru</label><input class="input" id="pwBaru" type="password" placeholder="Minimal 8 karakter" required></div>' +
+                  '<div class="field"><label>Ulangi Sandi Baru</label><input class="input" id="pwKonf" type="password" placeholder="Harus sama persis" required></div>' +
+                '</div>' +
+                '<button type="submit" class="btn btn-primary">' + Ikon('key', 15) + '<span>Perbarui Kata Sandi Saya</span></button>' +
+              '</form>' +
+              '<div class="card">' +
+                '<div class="card-head" style="margin-bottom:6px"><h3 class="card-title">Akses Darurat Sistem (darurat)</h3><button type="button" class="btn btn-secondary btn-sm" id="btnResetDarurat">' + Ikon('rotate-ccw', 14) + '<span>Reset Sandi Darurat</span></button></div>' +
+                '<p style="font-size:12.5px;color:var(--muted);margin:0">Gunakan jika perlu membangkitkan ulang kata sandi darurat darurat via dashboard tanpa membuka Apps Script.</p>' +
+                '<div id="hasilDaruratReset" style="margin-top:10px"></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card">' +
+            '<div class="page-head" style="margin-bottom:12px"><div><h3 class="card-title" style="margin:0">Daftar Akun Administrator (' + (res.meta ? res.meta.total : res.items.length) + ')</h3></div>' +
+              '<input class="input input-search" id="cariAdmList" value="' + esc(q) + '" placeholder="Cari nama atau email admin...">' +
+            '</div>' +
+            (res.items.length
+              ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Administrator</th><th>Unit / No. WA</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
+                  res.items.map(function (a) {
+                    var isSelf = a.id === me.id;
+                    return '<tr>' +
+                      '<td><strong>' + esc(a.nama_lengkap) + (isSelf ? ' <span class="badge badge-info">Anda</span>' : '') + '</strong><div class="mono" style="font-size:12px;color:var(--muted)">' + esc(a.email) + '</div></td>' +
+                      '<td>' + esc(a.asal_sekolah || '-') + '<div class="mono" style="font-size:12px;color:var(--muted)">' + esc(a.no_wa || '-') + '</div></td>' +
+                      '<td><span class="badge ' + (a.status_aktif === 'aktif' ? 'badge-ok' : 'badge-danger') + '">' + esc(a.status_aktif) + '</span></td>' +
+                      '<td><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                        '<button type="button" class="btn btn-secondary btn-sm" data-edit-adm="' + esc(a.id) + '">' + Ikon('edit', 14) + '<span>Edit</span></button>' +
+                        '<button type="button" class="btn btn-secondary btn-sm" data-reset-adm="' + esc(a.id) + '">' + Ikon('rotate-ccw', 14) + '<span>Reset Sandi</span></button>' +
+                        (!isSelf ? '<button type="button" class="btn btn-danger btn-sm" data-del-adm="' + esc(a.id) + '" title="Hapus admin">' + Ikon('trash', 14) + '</button>' : '') +
+                      '</div></td>' +
+                    '</tr>';
+                  }).join('') +
+                '</tbody></table></div>' + SI.renderPagination(res.meta, 'adml')
+              : '<p style="margin:0;color:var(--muted)">Belum ada akun Admin di sheet Users.</p>') +
+          '</div>';
+
+        ctx.nanti(function () {
+          document.getElementById('btnTambahAdmin').addEventListener('click', function () { bukaModalAdmin(null); });
+          document.getElementById('cariAdmList').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+
+          document.getElementById('formProfilAdm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (isDarurat) return;
+            SI.T('auth.updateProfil', {
+              nama_lengkap: document.getElementById('prNama').value.trim(),
+              email: document.getElementById('prEmail').value.trim(),
+              no_wa: document.getElementById('prWa').value.trim(),
+              asal_sekolah: document.getElementById('prUnit').value.trim()
+            }, { lengkap: true, sesudah: [['auth.boot', {}]] }).then(function (r) {
+              var d = r.data || r;
+              var usr = d.user || d;
+              if (d.token) SI.Sesi.simpan(d.token, usr);
+              else SI.Sesi.simpan(SI.Sesi.token, usr);
+              if (r.sesudah && r.sesudah[0] && r.sesudah[0].ok) SI.Sesi.terapkanBoot(r.sesudah[0].data);
+              window.Shell.perbaruiMenu();
+              SI.Toast.ok('Identitas Admin berhasil diperbarui.');
+              SI.Router.muatUlang();
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          });
+
+          document.getElementById('formUbahSandiAdm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var b = document.getElementById('pwBaru').value;
+            var k = document.getElementById('pwKonf').value;
+            if (b !== k) { SI.Toast.warn('Konfirmasi kata sandi baru tidak cocok.'); return; }
+            SI.T('auth.ubahSandi', {
+              password_lama: document.getElementById('pwLama').value,
+              password_baru: b
+            }).then(function (r) {
+              if (r.token) SI.Sesi.simpanToken(r.token);
+              document.getElementById('formUbahSandiAdm').reset();
+              SI.Toast.ok('Kata sandi Anda berhasil diperbarui.');
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          });
+
+          document.getElementById('btnResetDarurat').addEventListener('click', function () {
+            if (!confirm('Bangkitkan ulang kata sandi akses darurat sistem (username: darurat)? Sandi darurat lama tidak akan berlaku lagi.')) return;
+            SI.T('admin.daruratReset', {}).then(function (r) {
+              if (r.token) SI.Sesi.simpanToken(r.token);
+              document.getElementById('hasilDaruratReset').innerHTML =
+                '<div class="card" style="background:#ECFDF5;border-color:#A7F3D0;padding:10px">' +
+                  '<div style="font-size:13px"><strong>Username:</strong> <span class="mono">' + esc(r.username) + '</span></div>' +
+                  '<div style="font-size:13.5px;margin-top:4px"><strong>Sandi Baru:</strong> <span class="mono" style="font-weight:700">' + esc(r.password_baru) + '</span></div>' +
+                  '<button type="button" class="btn btn-primary btn-sm" id="btnCopyDrBaru" style="margin-top:8px">' + Ikon('copy', 14) + '<span>Salin Kredensial Darurat</span></button>' +
+                '</div>';
+              document.getElementById('btnCopyDrBaru').addEventListener('click', function () {
+                SI.salinTeks('Akses Darurat SI-TKA\nUsername: ' + r.username + '\nPassword: ' + r.password_baru, 'Kredensial Darurat');
+              });
+              SI.Toast.ok('Kata sandi akses darurat berhasil direset.');
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
+          });
+
+          ctx.el.querySelectorAll('[data-edit-adm]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var a = res.items.find(function (x) { return x.id === b.getAttribute('data-edit-adm'); });
+              if (a) bukaModalAdmin(a);
+            });
+          });
+          ctx.el.querySelectorAll('[data-reset-adm]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var a = res.items.find(function (x) { return x.id === b.getAttribute('data-reset-adm'); });
+              if (!a) return;
+              var pb = prompt('Masukkan kata sandi baru untuk Admin "' + a.nama_lengkap + '" (min. 8 karakter, atau kosongkan untuk acak otomatis):', '');
+              if (pb === null) return;
+              SI.T('admin.userResetPass', { id: a.id, password: pb.trim(), kirim_notif: true }).then(function (r) {
+                SI.Modal.buka({
+                  judul: 'Kata Sandi Admin Direset',
+                  html: '<div class="card" style="background:var(--bg)"><div><strong>Email:</strong> <span class="mono">' + esc(r.user.email) + '</span></div><div style="margin-top:6px"><strong>Sandi Baru:</strong> <span class="mono" style="font-weight:700;color:var(--primary)">' + esc(r.password_baru) + '</span></div></div>',
+                  footer: '<button type="button" class="btn btn-primary" id="btnCpAdmRs">' + Ikon('copy', 14) + '<span>Salin Info</span></button>',
+                  onReady: function () {
+                    document.getElementById('btnCpAdmRs').addEventListener('click', function () {
+                      SI.salinTeks('Admin SI-TKA\nEmail: ' + r.user.email + '\nSandi Baru: ' + r.password_baru, 'Sandi Admin');
+                    });
+                  }
+                });
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
+            });
+          });
+          ctx.el.querySelectorAll('[data-del-adm]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var id = b.getAttribute('data-del-adm');
+              if (!confirm('Hapus akun Administrator ini secara permanen?')) return;
+              SI.T('admin.userHapus', { id: id }).then(function () {
+                SI.Toast.ok('Akun Administrator dihapus.');
+                SI.Router.muatUlang();
+              }).catch(function (ex) { SI.Toast.err(ex.message); });
             });
           });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });

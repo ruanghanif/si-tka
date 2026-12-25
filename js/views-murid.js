@@ -239,10 +239,7 @@
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariMateri" value="' + esc(q) + '" placeholder="Cari judul atau ringkasan materi...">' +
             '<select class="select select-inline" id="fltMapel">' +
-              '<option value="">Semua Mata Pelajaran</option>' +
-              '<option value="Penalaran Numerasi"' + (mapel === 'Penalaran Numerasi' ? ' selected' : '') + '>Penalaran Numerasi</option>' +
-              '<option value="Literasi Membaca"' + (mapel === 'Literasi Membaca' ? ' selected' : '') + '>Literasi Membaca</option>' +
-              '<option value="Literasi Sains"' + (mapel === 'Literasi Sains' ? ' selected' : '') + '>Literasi Sains</option>' +
+              SI.renderOpsiKategori(mapel, 'Semua Mata Pelajaran') +
             '</select>' +
             '<select class="select select-inline" id="fltTipeMat">' +
               '<option value="">Semua Format</option>' +
@@ -342,13 +339,16 @@
     role: 'murid',
     muat: function () { return [['paket.list', { page: 1, perPage: 6 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '';
-      return SI.Q('paket.list', { page: page, perPage: 6, q: q, tipe: tipe }).then(function (res) {
+      var page = ctx.st.page || 1, q = ctx.st.q || '', tipe = ctx.st.tipe || '', mapel = ctx.st.mapel || '';
+      return SI.Q('paket.list', { page: page, perPage: 6, q: q, tipe: tipe, mapel: mapel }).then(function (res) {
         if (ctx.basi()) return;
         ctx.el.innerHTML =
           '<div class="page-head"><div><h1>Ruang Latihan & Simulasi Intensif TKA</h1><p>Pilih paket latihan gratis atau buka gembok Simulasi Intensif TKA dengan Kode Khusus.</p></div></div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariPaket" value="' + esc(q) + '" placeholder="Cari nama paket atau mapel...">' +
+            '<select class="select select-inline" id="fltMapelPk">' +
+              SI.renderOpsiKategori(mapel, 'Semua Mapel / Kategori') +
+            '</select>' +
             '<select class="select select-inline" id="fltTipe">' +
               '<option value="">Semua Akses</option>' +
               '<option value="Gratis"' + (tipe === 'Gratis' ? ' selected' : '') + '>Gratis</option>' +
@@ -361,6 +361,7 @@
 
         ctx.nanti(function () {
           document.getElementById('cariPaket').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
+          document.getElementById('fltMapelPk').addEventListener('change', function (e) { ctx.st.mapel = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           document.getElementById('fltTipe').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
           var g = document.getElementById('gridPaketAll');

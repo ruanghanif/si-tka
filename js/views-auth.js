@@ -18,10 +18,22 @@
         this.terpasang = true;
         var menu = (boot && boot.menu) || [];
         var badge = (boot && boot.badge) || {};
-        var navHtml = menu.map(function (m) {
-          var b = badge[m.id] ? '<span class="nav-badge">' + badge[m.id] + '</span>' : '';
-          return '<a class="nav-item" data-nav="' + m.id + '" href="#/' + m.id + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '">' +
-            Ikon(m.ikon, 19) + '<span class="nav-label">' + esc(m.label) + '</span>' + b + '</a>';
+        var grupOrder = [];
+        var grupMap = {};
+        menu.forEach(function (m) {
+          var g = m.grup || 'Menu';
+          if (!grupMap[g]) { grupMap[g] = []; grupOrder.push(g); }
+          grupMap[g].push(m);
+        });
+        var navHtml = grupOrder.map(function (g) {
+          var itemsHtml = grupMap[g].map(function (m) {
+            var b = badge[m.id] ? '<span class="nav-badge">' + badge[m.id] + '</span>' : '';
+            return '<a class="nav-item" data-nav="' + m.id + '" href="#/' + m.id + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '">' +
+              Ikon(m.ikon, 18) + '<span class="nav-label">' + esc(m.label) + '</span>' + b + '</a>';
+          }).join('');
+          return '<div class="sb-group">' +
+            (grupOrder.length > 1 ? '<div class="sb-group-label">' + esc(g) + '</div>' : '') +
+            itemsHtml + '</div>';
         }).join('');
 
         var bnavItems = me.role === 'murid'
@@ -35,7 +47,7 @@
               { id: 'admin-dashboard', label: 'Ringkas', ikon: 'layout-dashboard' },
               { id: 'admin-soal', label: 'Soal', ikon: 'file-text' },
               { id: 'admin-bayar', label: 'QRIS', ikon: 'credit-card', b: badge['admin-bayar'] || 0 },
-              { id: 'admin-laporan', label: 'Laporan', ikon: 'bar-chart-2' }
+              { id: 'admin-profil', label: 'Profil', ikon: 'user-check' }
             ];
 
         var bnavHtml = bnavItems.map(function (m) {
@@ -52,6 +64,10 @@
 
         var sbBrand = (boot && boot.branding && boot.branding.nama) || 'SI-TKA SMP/MTs';
         var sbSub = (boot && boot.branding && boot.branding.subjudul) || (me.role === 'admin' ? 'Panel Administrator' : 'Portal Belajar Murid');
+        var userCardTag = me.role === 'admin'
+          ? '<a href="#/admin-profil" class="sb-user" title="Profil & Manajemen Admin"><div class="avatar">' + esc(inisial) + '</div><div class="sb-user-info"><strong>' + esc(me.nama_lengkap) + '</strong><span>' + esc(me.email || me.role) + '</span></div></a>'
+          : '<div class="sb-user"><div class="avatar" title="' + esc(me.nama_lengkap) + '">' + esc(inisial) + '</div><div class="sb-user-info"><strong>' + esc(me.nama_lengkap) + '</strong><span>' + esc(me.email || me.role) + '</span></div></div>';
+
         root.innerHTML =
           '<div class="shell' + (isMini ? ' sb-mini' : '') + '" id="appShell">' +
             '<div class="sb-overlay" id="sbOverlay"></div>' +
@@ -63,9 +79,7 @@
               '</div>' +
               '<nav class="sb-nav" id="sbNav">' + navHtml + '</nav>' +
               '<div class="sb-foot">' +
-                '<div class="sb-user"><div class="avatar" title="' + esc(me.nama_lengkap) + '">' + esc(inisial) + '</div>' +
-                  '<div class="sb-user-info"><strong>' + esc(me.nama_lengkap) + '</strong><span>' + esc(me.email || me.role) + '</span></div>' +
-                '</div>' +
+                userCardTag +
                 '<button type="button" class="btn-logout" id="btnLogout" title="Keluar Akun" aria-label="Keluar Akun">' + Ikon('log-out', 16) + '<span>Keluar Akun</span></button>' +
               '</div>' +
             '</aside>' +

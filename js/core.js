@@ -12,7 +12,7 @@ window.SI = (function () {
   function aksiBaca(daftar) {
     daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; });
   }
-  aksiBaca('auth.config auth.boot murid.dashboard materi.list paket.list bayar.listMurid bayar.metodeGet ujian.riwayat ujian.detail admin.dashboard soal.list soal.ringkasan bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
+  aksiBaca('auth.config auth.boot murid.dashboard kategori.list materi.list paket.list bayar.listMurid bayar.metodeGet ujian.riwayat ujian.detail admin.dashboard soal.list soal.ringkasan bayar.listAdmin admin.laporan admin.users admin.rahasiaGet notif.status crm.list de.list de.verifikasiPublik');
 
   function esc(s) {
     return String(s === undefined || s === null ? '' : s)
@@ -913,9 +913,36 @@ window.SI = (function () {
     return { jenis: 'link', embedUrl: '', linkUrl: link };
   }
 
+  var KATEGORI_DEFAULT = [
+    { id: 'KAT-NUM', nama_kategori: 'Penalaran Numerasi', kode_singkat: 'NUM', kelompok: 'Mata Pelajaran', warna: '#1E3A8A', status: 'aktif' },
+    { id: 'KAT-LIT', nama_kategori: 'Literasi Membaca', kode_singkat: 'LIT', kelompok: 'Mata Pelajaran', warna: '#0F766E', status: 'aktif' },
+    { id: 'KAT-IPA', nama_kategori: 'Literasi Sains', kode_singkat: 'IPA', kelompok: 'Mata Pelajaran', warna: '#0369A1', status: 'aktif' },
+    { id: 'KAT-SIM', nama_kategori: 'Simulasi TKA Lengkap', kode_singkat: 'SIM', kelompok: 'Program Ujian', warna: '#B45309', status: 'aktif' }
+  ];
+
+  function kategoriList() {
+    var list = (Sesi.boot && Array.isArray(Sesi.boot.kategori_mapel) && Sesi.boot.kategori_mapel.length)
+      ? Sesi.boot.kategori_mapel
+      : KATEGORI_DEFAULT;
+    return list.filter(function (k) { return !k.status || k.status === 'aktif'; });
+  }
+
+  function renderOpsiKategori(terpilih, opsiSemuaLabel) {
+    var list = kategoriList();
+    var names = list.map(function (k) { return k.nama_kategori; });
+    var html = opsiSemuaLabel ? '<option value="">' + esc(opsiSemuaLabel) + '</option>' : '';
+    if (terpilih && names.indexOf(terpilih) === -1) {
+      html += '<option value="' + esc(terpilih) + '" selected>' + esc(terpilih) + '</option>';
+    }
+    html += list.map(function (k) {
+      return '<option value="' + esc(k.nama_kategori) + '"' + (terpilih === k.nama_kategori ? ' selected' : '') + '>' + esc(k.nama_kategori) + '</option>';
+    }).join('');
+    return html;
+  }
+
   return {
     esc: esc, formatMath: formatMath, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
-    urlAman: urlAman, urlEmbedVideo: urlEmbedVideo,
+    urlAman: urlAman, urlEmbedVideo: urlEmbedVideo, kategoriList: kategoriList, renderOpsiKategori: renderOpsiKategori,
     isDemoMode: isDemoMode, Toast: Toast, Modal: Modal, Sesi: Sesi, API: API, Data: Data, Q: Q, T: T,
     Router: Router, renderPagination: renderPagination, Charts: Charts, eksporCSV: eksporCSV,
     salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, kompresGambar: kompresGambar, buatQrisSvgDataUrl: buatQrisSvgDataUrl, buatTemplateSoalDocx: buatTemplateSoalDocx
