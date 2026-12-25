@@ -727,10 +727,177 @@ window.SI = (function () {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
+  // ---------- Generator Template Word (.docx) Berbentuk Tabel Standar SI-TKA ----------
+  function crc32Bytes_(bytes) {
+    var c = 0xffffffff;
+    for (var i = 0; i < bytes.length; i++) {
+      c ^= bytes[i];
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function buatZipStore_(entries) {
+    var enc = new TextEncoder();
+    var locals = [], centrals = [], offset = 0;
+    entries.forEach(function (ent) {
+      var nameBytes = enc.encode(ent.name);
+      var dataBytes = typeof ent.content === 'string' ? enc.encode(ent.content) : ent.content;
+      var crc = crc32Bytes_(dataBytes);
+
+      var lh = new Uint8Array(30 + nameBytes.length);
+      var dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true); dv.setUint16(10, 0, true); dv.setUint16(12, 0x5421, true);
+      dv.setUint32(14, crc, true); dv.setUint32(18, dataBytes.length, true); dv.setUint32(22, dataBytes.length, true);
+      dv.setUint16(26, nameBytes.length, true); dv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+      locals.push(lh, dataBytes);
+
+      var ch = new Uint8Array(46 + nameBytes.length);
+      var cdv = new DataView(ch.buffer);
+      cdv.setUint32(0, 0x02014b50, true); cdv.setUint16(4, 20, true); cdv.setUint16(6, 20, true); cdv.setUint16(8, 0x0800, true);
+      cdv.setUint16(10, 0, true); cdv.setUint16(12, 0, true); cdv.setUint16(14, 0x5421, true);
+      cdv.setUint32(16, crc, true); cdv.setUint32(20, dataBytes.length, true); cdv.setUint32(24, dataBytes.length, true);
+      cdv.setUint16(28, nameBytes.length, true); cdv.setUint16(30, 0, true); cdv.setUint16(32, 0, true);
+      cdv.setUint16(34, 0, true); cdv.setUint16(36, 0, true); cdv.setUint32(38, 0, true); cdv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      centrals.push(ch);
+      offset += lh.length + dataBytes.length;
+    });
+    var cSize = centrals.reduce(function (s, a) { return s + a.length; }, 0);
+    var eocd = new Uint8Array(22);
+    var edv = new DataView(eocd.buffer);
+    edv.setUint32(0, 0x06054b50, true); edv.setUint16(8, entries.length, true); edv.setUint16(10, entries.length, true);
+    edv.setUint32(12, cSize, true); edv.setUint32(16, offset, true);
+    return new Blob(locals.concat(centrals, [eocd]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  function buatTemplateSoalDocx() {
+    var xEsc = function (s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+    function wCell(w, fill, teks, opts) {
+      opts = opts || {};
+      var vMergeXml = opts.vMerge ? ('<w:vMerge' + (opts.vMerge === 'restart' ? ' w:val="restart"' : '') + '/>') : '';
+      var jcXml = opts.center ? '<w:jc w:val="center"/>' : '';
+      var rPr = '<w:rPr>' +
+        (opts.bold ? '<w:b/>' : '') +
+        (opts.color ? '<w:color w:val="' + opts.color + '"/>' : '<w:color w:val="0F172A"/>') +
+        '<w:sz w:val="' + (opts.sz || 21) + '"/>' +
+        '</w:rPr>';
+      var lines = String(teks || '').split('\n');
+      var paras = lines.map(function (ln) {
+        return '<w:p><w:pPr><w:spacing w:before="40" w:after="40"/>' + jcXml + '</w:pPr><w:r>' + rPr + '<w:t xml:space="preserve">' + xEsc(ln) + '</w:t></w:r></w:p>';
+      }).join('');
+      return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + vMergeXml +
+        (fill ? '<w:shd w:val="clear" w:color="auto" w:fill="' + fill + '"/>' : '') +
+        '<w:tcMar><w:top w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:left w:w="130" w:type="dxa"/><w:right w:w="130" w:type="dxa"/></w:tcMar>' +
+        '</w:tcPr>' + paras + '</w:tc>';
+    }
+
+    function buatTabelSoalXml(no, items) {
+      var headRow = '<w:tr><w:trPr><w:tblHeader/></w:trPr>' +
+        wCell(1000, '1E3A8A', 'No. Soal', { bold: true, color: 'FFFFFF', center: true, sz: 20 }) +
+        wCell(2700, '1E3A8A', 'Komponen / Opsi Jawaban', { bold: true, color: 'FFFFFF', sz: 20 }) +
+        wCell(6200, '1E3A8A', 'Isian Stimulus, Pertanyaan, Jawaban & Kunci', { bold: true, color: 'FFFFFF', sz: 20 }) +
+        '</w:tr>';
+      var rows = items.map(function (it, idx) {
+        var cNo = wCell(1000, 'F8FAFC', idx === 0 ? String(no) : '', { vMerge: idx === 0 ? 'restart' : 'cont', bold: true, center: true, sz: 24 });
+        var cLbl = wCell(2700, it.fillLbl || 'F1F5F9', it.label, { bold: true, sz: 20 });
+        var cVal = wCell(6200, it.fillVal || 'FFFFFF', it.value, { bold: !!it.boldVal, sz: 20 });
+        return '<w:tr>' + cNo + cLbl + cVal + '</w:tr>';
+      }).join('');
+      return '<w:tbl><w:tblPr><w:tblW w:w="9900" w:type="dxa"/>' +
+        '<w:tblBorders>' +
+        '<w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>' +
+        '<w:left w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>' +
+        '<w:bottom w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>' +
+        '<w:right w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>' +
+        '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>' +
+        '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>' +
+        '</w:tblBorders></w:tblPr>' +
+        '<w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="2700"/><w:gridCol w:w="6200"/></w:tblGrid>' +
+        headRow + rows + '</w:tbl><w:p><w:pPr><w:spacing w:after="160"/></w:pPr></w:p>';
+    }
+
+    var contoh1 = buatTabelSoalXml(1, [
+      { label: 'Bagian / Section', value: 'Bagian 1 — Penalaran Numerasi' },
+      { label: 'Tipe Soal (PG / PGK / BS)', value: 'PG' },
+      { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Sebuah koperasi sekolah menjual paket alat tulis berisi 3 buku dan 2 pensil. (Anda dapat menempel gambar grafik/diagram langsung di sel ini, atau kosongkan jika tidak ada bacaan).' },
+      { label: 'Pertanyaan', value: 'Hasil dari $\\frac{3}{4} + \\frac{1}{2} \\times \\sqrt{16}$ adalah...' },
+      { label: 'Opsi A', value: '$\\frac{7}{4}$' },
+      { label: 'Opsi B', value: '$\\frac{11}{4}$' },
+      { label: 'Opsi C', value: '$\\frac{13}{4}$' },
+      { label: 'Opsi D', value: '$\\frac{15}{4}$' },
+      { label: 'Opsi E (Opsional)', value: '' },
+      { label: 'Kunci Jawaban', value: 'B', fillVal: 'ECFDF5', boldVal: true },
+      { label: 'Pembahasan (Opsional)', value: '$\\sqrt{16} = 4$, lalu $\\frac{1}{2} \\times 4 = 2$, sehingga $\\frac{3}{4} + 2 = \\frac{11}{4}$.' },
+      { label: 'Tingkat Kesulitan', value: 'Sedang' }
+    ]);
+
+    var contoh2 = buatTabelSoalXml(2, [
+      { label: 'Bagian / Section', value: 'Bagian 1 — Penalaran Numerasi' },
+      { label: 'Tipe Soal (PG / PGK / BS)', value: 'PGK' },
+      { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Diketahui himpunan bilangan bulat $x$ memenuhi $-3 < x \\le 4$.' },
+      { label: 'Pertanyaan', value: 'Pernyataan berikut yang BENAR adalah... (Pilihan Ganda Kompleks — boleh lebih dari 1 kunci)' },
+      { label: 'Opsi A', value: 'Bilangan $-2$ termasuk nilai $x$' },
+      { label: 'Opsi B', value: 'Bilangan $-3$ termasuk nilai $x$' },
+      { label: 'Opsi C', value: 'Bilangan $4$ termasuk nilai $x$' },
+      { label: 'Opsi D', value: 'Banyaknya bilangan bulat $x$ adalah 7' },
+      { label: 'Opsi E (Opsional)', value: '' },
+      { label: 'Kunci Jawaban', value: 'A,C,D', fillVal: 'ECFDF5', boldVal: true },
+      { label: 'Pembahasan (Opsional)', value: 'Nilai $x = \\{-2, -1, 0, 1, 2, 3, 4\\}$ berjumlah 7 bilangan.' },
+      { label: 'Tingkat Kesulitan', value: 'Sedang' }
+    ]);
+
+    var contoh3 = buatTabelSoalXml(3, [
+      { label: 'Bagian / Section', value: 'Bagian 2 — Literasi & Geometri' },
+      { label: 'Tipe Soal (PG / PGK / BS)', value: 'BS' },
+      { label: 'Teks / Bacaan / Gambar / Stimulus', value: 'Perhatikan sifat-sifat bangun datar segitiga dan lingkaran ($\\pi \\approx \\frac{22}{7}$).' },
+      { label: 'Pertanyaan', value: 'Tentukan Benar (B) atau Salah (S) untuk setiap pernyataan berikut secara berurutan:' },
+      { label: 'Opsi A (Pernyataan 1)', value: 'Jumlah besar ketiga sudut dalam segitiga selalu $180^\\circ$' },
+      { label: 'Opsi B (Pernyataan 2)', value: 'Keliling lingkaran berjari-jari 7 cm adalah 22 cm' },
+      { label: 'Opsi C (Pernyataan 3)', value: 'Luas segitiga dengan alas 10 cm dan tinggi 6 cm adalah 30 cm²' },
+      { label: 'Opsi D (Pernyataan 4)', value: 'Segitiga sama sisi memiliki dua sudut sebesar $90^\\circ$' },
+      { label: 'Opsi E (Opsional)', value: '' },
+      { label: 'Kunci Jawaban', value: 'B,S,B,S', fillVal: 'ECFDF5', boldVal: true },
+      { label: 'Pembahasan (Opsional)', value: 'Keliling lingkaran = $2\\pi r = 44$ cm (Salah); sudut segitiga sama sisi = $60^\\circ$ (Salah).' },
+      { label: 'Tingkat Kesulitan', value: 'Mudah' }
+    ]);
+
+    var docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:body>' +
+      '<w:p><w:pPr><w:spacing w:after="80"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="1E3A8A"/><w:sz w:val="30"/></w:rPr><w:t>TEMPLATE BANK SOAL TABEL — SI-TKA SMP/MTs</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:spacing w:after="160"/></w:pPr><w:r><w:rPr><w:color w:val="475569"/><w:sz w:val="20"/></w:rPr><w:t>Petunjuk: Isi kolom sebelah kanan sesuai label di sebelah kiri. Untuk menambah soal baru, cukup salin (copy-paste) salah satu tabel soal di bawah ini. Gambar dapat ditempel langsung di sel "Teks / Bacaan / Gambar / Stimulus". Simpan sebagai .docx lalu unggah di menu Bank Soal &amp; Impor.</w:t></w:r></w:p>' +
+      contoh1 + contoh2 + contoh3 +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000"/></w:sectPr>' +
+      '</w:body></w:document>';
+
+    var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '</Types>';
+
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+      '</Relationships>';
+
+    return buatZipStore_([
+      { name: '[Content_Types].xml', content: contentTypes },
+      { name: '_rels/.rels', content: rels },
+      { name: 'word/document.xml', content: docXml }
+    ]);
+  }
+
   return {
     esc: esc, formatMath: formatMath, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
     isDemoMode: isDemoMode, Toast: Toast, Modal: Modal, Sesi: Sesi, API: API, Data: Data, Q: Q, T: T,
     Router: Router, renderPagination: renderPagination, Charts: Charts, eksporCSV: eksporCSV,
-    salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, kompresGambar: kompresGambar, buatQrisSvgDataUrl: buatQrisSvgDataUrl
+    salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, kompresGambar: kompresGambar, buatQrisSvgDataUrl: buatQrisSvgDataUrl, buatTemplateSoalDocx: buatTemplateSoalDocx
   };
 })();

@@ -212,27 +212,36 @@
         });
       }
 
-      // Helper bersama: Modal Impor Template Word (.docx) / Google Docs
+      // Helper bersama: Modal Impor Template Word (.docx) / Google Docs (Format Tabel Terstruktur)
       function bukaModalImporDocs(pakets, defaultPaketId) {
-        var contohTpl = '[SECTION] Bagian 1 — Penalaran Numerasi\n[SOAL] Hasil dari $\\frac{3}{4} + \\frac{1}{2} \\times \\sqrt{16}$ adalah...\n[A] $\\frac{7}{4}$\n[B] $\\frac{11}{4}$\n[C] $\\frac{13}{4}$\n[D] $\\frac{15}{4}$\n[KUNCI] B\n[PEMBAHASAN] $\\sqrt{16} = 4$, lalu $\\frac{1}{2} \\times 4 = 2$, sehingga $\\frac{3}{4} + 2 = \\frac{11}{4}$.\n[TINGKAT] Sedang\n';
+        var contohTpl = '[SECTION] Bagian 1 — Penalaran Numerasi\n[TIPE] PG\n[SOAL] Hasil dari $\\frac{3}{4} + \\frac{1}{2} \\times \\sqrt{16}$ adalah...\n[A] $\\frac{7}{4}$\n[B] $\\frac{11}{4}$\n[C] $\\frac{13}{4}$\n[D] $\\frac{15}{4}$\n[KUNCI] B\n[PEMBAHASAN] $\\sqrt{16} = 4$, lalu $\\frac{1}{2} \\times 4 = 2$, sehingga $\\frac{3}{4} + 2 = \\frac{11}{4}$.\n[TINGKAT] Sedang\n';
         SI.Modal.buka({
-          judul: 'Impor Soal Massal dari Template Word (.docx) / Google Docs',
+          judul: 'Impor Soal Massal — Template Tabel Word (.docx) / Google Docs',
           besar: true,
           html:
             '<div class="card" style="background:var(--primary-soft);border-color:#BFDBFE;margin-bottom:14px;padding:14px">' +
-              '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-                '<div><strong>Langkah 1: Gunakan Format Template Standar</strong><div style="font-size:12.5px;color:var(--muted)">Tag wajib: <code>[SECTION]</code> <code>[SOAL]</code> <code>[A]-[E]</code> <code>[KUNCI]</code> <code>[PEMBAHASAN]</code>. Mendukung simbol matematika (Unicode, Equation Docs, & LaTeX) serta ekstraksi gambar otomatis ke Drive.</div></div>' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="btnUnduhTplWord">' + Ikon('download', 14) + '<span>Unduh Template (.doc)</span></button>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
+                '<div><strong>Langkah 1: Unduh Template Tabel Word (.docx) Siap Isi</strong><div style="font-size:12.5px;color:var(--muted)">Sudah berbentuk tabel rapi (kolom <b>No. Soal</b>, <b>Teks/Bacaan/Gambar/Stimulus</b>, <b>Pertanyaan</b>, <b>Opsi Jawaban kiri-kanan</b>, &amp; <b>Kunci Jawaban</b>) untuk PG, PGK, maupun Benar–Salah.</div></div>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="btnUnduhTplWord">' + Ikon('download', 14) + '<span>Unduh Template Tabel (.docx)</span></button>' +
               '</div>' +
+              '<div class="table-wrap"><table class="data-table" style="font-size:12px"><thead><tr><th style="width:62px">No.</th><th style="width:205px">Komponen / Opsi (Kiri)</th><th>Isian Stimulus, Pertanyaan, Jawaban &amp; Kunci (Kanan)</th></tr></thead><tbody>' +
+                '<tr><td rowspan="5" class="mono" style="font-weight:700;text-align:center;vertical-align:middle;background:var(--bg)">1</td><td><strong>Teks / Bacaan / Gambar / Stimulus</strong></td><td>Tempel bacaan panjang atau gambar grafik/diagram di sel ini</td></tr>' +
+                '<tr><td><strong>Pertanyaan</strong></td><td>Tulis pertanyaan soal (mendukung simbol &amp; rumus matematika)</td></tr>' +
+                '<tr><td><strong>Opsi A – E</strong></td><td>Isi teks pilihan A, B, C, D, (E opsional) di kolom kanan ini</td></tr>' +
+                '<tr><td><strong>Kunci Jawaban</strong></td><td><span class="badge badge-ok">B</span> (PG) • <span class="badge badge-info">A,C,D</span> (PGK) • <span class="badge badge-warn">B,S,B,S</span> (Benar–Salah)</td></tr>' +
+                '<tr><td><strong>Bagian / Tipe / Pembahasan</strong></td><td>Pengaturan bagian, jenis soal (PG/PGK/BS), &amp; pembahasan</td></tr>' +
+              '</tbody></table></div>' +
             '</div>' +
             '<div class="field"><label>Paket Tujuan Impor</label><select class="select" id="impPaket">' +
               pakets.map(function (pk) { return '<option value="' + esc(pk.id) + '"' + (defaultPaketId === pk.id ? ' selected' : '') + '>' + esc(pk.nama_paket) + '</option>'; }).join('') +
             '</select></div>' +
             '<div class="grid-2" style="margin-bottom:12px">' +
-              '<div class="field"><label>Opsi A: Unggah File Word (.docx)</label><input type="file" class="input" id="impFileDocx" accept=".docx"></div>' +
+              '<div class="field"><label>Opsi A: Unggah File Word Tabel (.docx)</label><input type="file" class="input" id="impFileDocx" accept=".docx"></div>' +
               '<div class="field"><label>Opsi B: Tempel URL / ID Google Docs</label><input class="input" id="impDocsUrl" placeholder="https://docs.google.com/document/d/.../edit"></div>' +
             '</div>' +
-            '<div class="field"><label>Opsi C: Atau Tempel Teks Template Langsung (Pratinjau Cepat)</label><textarea class="textarea mono" id="impTeks" style="font-size:12.5px">' + esc(contohTpl) + '</textarea></div>' +
+            '<details style="margin-bottom:12px"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)">Opsi C: Atau tempel teks cepat (mode tag)</summary>' +
+              '<div class="field" style="margin-top:8px"><textarea class="textarea mono" id="impTeks" style="font-size:12.5px">' + esc(contohTpl) + '</textarea></div>' +
+            '</details>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' +
               '<button type="button" class="btn btn-secondary" id="btnPratinjauImpor">' + Ikon('eye', 15) + '<span>Pindai & Pratinjau Soal</span></button>' +
               '<button type="button" class="btn btn-primary" id="btnSimpanImpor">' + Ikon('check', 15) + '<span>Simpan Semua ke Bank Soal</span></button>' +
@@ -240,11 +249,10 @@
             '<div id="hasilPratinjau"></div>',
           onReady: function () {
             document.getElementById('btnUnduhTplWord').addEventListener('click', function () {
-              var htmlDoc = '<html><meta charset="utf-8"><body><pre style="font-family:Calibri,sans-serif;font-size:11pt">' + contohTpl + '</pre></body></html>';
-              var blob = new Blob([htmlDoc], { type: 'application/msword' });
-              var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Template-Impor-Soal-SI-TKA.doc';
+              var blob = SI.buatTemplateSoalDocx();
+              var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Template-Soal-Tabel-SI-TKA.docx';
               document.body.appendChild(a); a.click(); a.remove();
-              SI.Toast.ok('Template Word berhasil diunduh.');
+              SI.Toast.ok('Template Tabel Word (.docx) berhasil diunduh!');
             });
             function kirimImpor(simpan) {
               var f = document.getElementById('impFileDocx').files[0];
