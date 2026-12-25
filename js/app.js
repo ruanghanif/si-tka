@@ -98,11 +98,20 @@
 
   SI.Sesi.muat();
   var bootLama = SI.Sesi.bootTersimpan();
+  function mulaiRuteAman_() {
+    try {
+      SI.Router.navigasi();
+    } catch (e) {
+      SI.Sesi.hapus();
+      location.hash = '#/masuk';
+      try { SI.Router.navigasi(); } catch (_) {}
+    }
+  }
   if (SI.Sesi.token && bootLama) {
     // 0 menunggu pada F5: render langsung dari boot & SWR tersimpan, lalu revalidasi diam
     SI.Sesi.terapkanBoot(bootLama);
     SI.Data.pulihkanSesi();
-    SI.Router.navigasi();
+    mulaiRuteAman_();
     window.SITKA_PREFETCH();
     SI.API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
       if (SI.hashData(b) !== SI.hashData(bootLama)) {
@@ -116,14 +125,14 @@
   } else if (SI.Sesi.token) {
     SI.API.panggil('auth.boot', {}).then(function (b) {
       SI.Sesi.terapkanBoot(b);
-      SI.Router.navigasi();
+      mulaiRuteAman_();
       window.SITKA_PREFETCH();
     }).catch(function () {
       SI.Sesi.hapus();
-      SI.Router.navigasi();
+      mulaiRuteAman_();
     });
   } else {
-    SI.Router.navigasi();
+    mulaiRuteAman_();
   }
 
   jadwalkanPoll();

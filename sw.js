@@ -3,20 +3,19 @@
  * Strategi: Cache-first + background refresh untuk aset statis saja.
  * API Google Apps Script (script.google.com / /exec) TIDAK PERNAH di-cache SW.
  */
-const CACHE_NAME = 'sitka-shell-v1.0.10';
+const CACHE_NAME = 'sitka-shell-v1.0.11';
 const STATIC_ASSETS = [
   './',
-  './index.html',
   './manifest.json',
-  './css/style.css',
-  './js/config.js',
-  './js/ikon.js',
-  './js/core.js',
-  './js/mock.js',
-  './js/views-auth.js',
-  './js/views-murid.js',
-  './js/views-admin.js',
-  './js/app.js',
+  './css/style.css?v=1.0.11',
+  './js/config.js?v=1.0.11',
+  './js/ikon.js?v=1.0.11',
+  './js/core.js?v=1.0.11',
+  './js/mock.js?v=1.0.11',
+  './js/views-auth.js?v=1.0.11',
+  './js/views-murid.js?v=1.0.11',
+  './js/views-admin.js?v=1.0.11',
+  './js/app.js?v=1.0.11',
   './icons/favicon.svg',
   './icons/icon-192x192.png',
   './icons/icon-512x512.png',
@@ -49,27 +48,32 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigasi: Network-first dengan fallback cache shell
+  // Navigasi: Network-first dengan fallback cache shell './' (hindari ./index.html redirect cleanUrls)
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('./index.html'))
+      fetch(req).then((res) => {
+        if (res && res.ok && !res.redirected) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put('./', copy));
+        }
+        return res;
+      }).catch(() => caches.match('./'))
     );
     return;
   }
 
-  // Aset statis: Cache-first + segarkan di latar (SWR)
+  // Aset statis: Cache-first sesuai versi aktif + segarkan di latar (SWR)
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const net = fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return res;
-        }).catch(() => cached);
-        return cached || net;
-      })
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const net = fetch(req).then((res) => {
+            if (res && res.ok && !res.redirected) cache.put(req, res.clone());
+            return res;
+          }).catch(() => cached);
+          return cached || net;
+        })
+      )
     );
   }
 });

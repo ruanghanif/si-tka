@@ -2,7 +2,7 @@
   "name": "SI-TKA SMP/MTs — Sistem Interaktif Tes Kemampuan Akademik",
   "short_name": "SI-TKA",
   "description": "LMS dan Simulasi Ujian Persiapan Tes Kemampuan Akademik (TKA) SMP/MTs berbasis PWA.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
