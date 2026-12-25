@@ -17,7 +17,11 @@ window.SITKA_MOCK = (function () {
         INFO_PEMBAYARAN: 'Pindai QRIS unik Anda sesuai nominal tertera, lalu unggah tangkapan layar bukti transfer.',
         JEDA_DEFAULT_MENIT: '60',
         NOTIF_WA_AKTIF: 'YA',
-        NOTIF_EMAIL_AKTIF: 'YA'
+        NOTIF_EMAIL_AKTIF: 'YA',
+        PENDAFTARAN_BUKA: 'YA',
+        TAMPIL_PEMBAHASAN: 'YA',
+        ACAK_SOAL_DEFAULT: 'FALSE',
+        CAKUPAN_JEDA_DEFAULT: 'antar_section'
       },
       metode_bayar: {
         qris_url: '',
@@ -43,10 +47,29 @@ window.SITKA_MOCK = (function () {
         { id: 'USR-002', nama_lengkap: 'Bagas Pratama', email: 'bagas@mtsn2.sch.id', no_wa: '085611223344', asal_sekolah: 'MTsN 2 Cendekia', kelas: '9B', auth_provider: 'google', password: '', role: 'murid', status_aktif: 'aktif', created_at: '2026-11-18T10:15:00Z' }
       ],
       materi: [
-        { id: 'MAT-001', mata_pelajaran: 'Penalaran Numerasi', judul_materi: 'Strategi Cepat Aljabar & Perbandingan Bertingkat', ringkasan: 'Ringkasan rumus inti persamaan linear, rasio senilai/berbalik nilai, dan pola bilangan TKA SMP/MTs.', konten_teks: '1. Pahami perbedaan perbandingan senilai (a/b = c/d) dan berbalik nilai (a×b = c×d).\n2. Uji pola barisan dengan mencari selisih tingkat pertama dan kedua.\n3. Selalu periksa kembali satuan akhir yang ditanyakan pada soal cerita.', pdf_url: '', video_url: '', urutan: 1, status: 'publish', updated_at: now },
-        { id: 'MAT-002', mata_pelajaran: 'Literasi Membaca', judul_materi: 'Menemukan Ide Pokok & Inferensi Teks Informasi', ringkasan: 'Teknik membaca cepat teks panjang TKA, membedakan fakta vs opini, serta menarik simpulan logis.', konten_teks: '1. Baca pertanyaan terlebih dahulu untuk mengetahui kata kunci.\n2. Perhatikan kalimat utama di awal atau akhir paragraf.\n3. Hindari pilihan jawaban yang melampaui data teks.', pdf_url: '', video_url: '', urutan: 2, status: 'publish', updated_at: now },
-        { id: 'MAT-003', mata_pelajaran: 'Literasi Sains', judul_materi: 'Analisis Grafik Gerak, Energi & Ekosistem', ringkasan: 'Panduan membaca tabel eksperimen IPA, grafik jarak-waktu, dan prinsip perpindahan kalor.', konten_teks: '1. Identifikasi sumbu X (variabel bebas) dan sumbu Y (variabel terikat).\n2. Luas daerah di bawah kurva v-t menyatakan jarak tempuh.\n3. Energi mekanik = Energi potensial + Energi kinetik.', pdf_url: '', video_url: '', urutan: 3, status: 'publish', updated_at: now },
-        { id: 'MAT-004', mata_pelajaran: 'Penalaran Numerasi', judul_materi: 'Geometri Datar, Ruang & Peluang Kejadian', ringkasan: 'Pembahasan terarah konsep kesebangunan segitiga, volume bangun ruang sisi lengkung, dan peluang.', konten_teks: '1. Dua segitiga sebangun memiliki sudut bersesuaian sama besar dan sisi bersesuaian sebanding.\n2. Peluang P(A) = n(A) / n(S), selalu bernilai antara 0 hingga 1.', pdf_url: '', video_url: '', urutan: 4, status: 'publish', updated_at: now }
+        {
+          id: 'MAT-001', mata_pelajaran: 'Penalaran Numerasi', judul_materi: 'Strategi Cepat Aljabar & Perbandingan Bertingkat',
+          ringkasan: 'Ringkasan rumus inti persamaan linear, rasio senilai/berbalik nilai, dan pola bilangan TKA SMP/MTs.',
+          konten_teks: '1. Pahami perbedaan perbandingan senilai (a/b = c/d) dan berbalik nilai (a×b = c×d).\n2. Uji pola barisan dengan mencari selisih tingkat pertama dan kedua.\n3. Selalu periksa kembali satuan akhir yang ditanyakan pada soal cerita.',
+          pdf_url: 'https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view',
+          pdf_external_url: 'https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view',
+          video_url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
+          sumber_links: [
+            { judul: 'Rangkuman Rumah Belajar Kemdikbud', kategori: 'Artikel', url: 'https://belajar.kemdikbud.go.id' },
+            { judul: 'Bank Soal Aljabar Tambahan', kategori: 'Latihan', url: 'https://guru.kemdikbud.go.id' }
+          ],
+          urutan: 1, status: 'publish', updated_at: now
+        },
+        {
+          id: 'MAT-002', mata_pelajaran: 'Literasi Membaca', judul_materi: 'Menemukan Ide Pokok & Inferensi Teks Informasi',
+          ringkasan: 'Teknik membaca cepat teks panjang TKA, membedakan fakta vs opini, serta menarik simpulan logis.',
+          konten_teks: '1. Baca pertanyaan terlebih dahulu untuk mengetahui kata kunci.\n2. Perhatikan kalimat utama di awal atau akhir paragraf.\n3. Hindari pilihan jawaban yang melampaui data teks.',
+          pdf_url: '', pdf_external_url: '', video_url: '',
+          sumber_links: [{ judul: 'Panduan Literasi Membaca SMP', kategori: 'PDF Sumber', url: 'https://kurikulum.kemdikbud.go.id' }],
+          urutan: 2, status: 'publish', updated_at: now
+        },
+        { id: 'MAT-003', mata_pelajaran: 'Literasi Sains', judul_materi: 'Analisis Grafik Gerak, Energi & Ekosistem', ringkasan: 'Panduan membaca tabel eksperimen IPA, grafik jarak-waktu, dan prinsip perpindahan kalor.', konten_teks: '1. Identifikasi sumbu X (variabel bebas) dan sumbu Y (variabel terikat).\n2. Luas daerah di bawah kurva v-t menyatakan jarak tempuh.\n3. Energi mekanik = Energi potensial + Energi kinetik.', pdf_url: '', pdf_external_url: '', video_url: '', sumber_links: [], urutan: 3, status: 'publish', updated_at: now },
+        { id: 'MAT-004', mata_pelajaran: 'Penalaran Numerasi', judul_materi: 'Geometri Datar, Ruang & Peluang Kejadian', ringkasan: 'Pembahasan terarah konsep kesebangunan segitiga, volume bangun ruang sisi lengkung, dan peluang.', konten_teks: '1. Dua segitiga sebangun memiliki sudut bersesuaian sama besar dan sisi bersesuaian sebanding.\n2. Peluang P(A) = n(A) / n(S), selalu bernilai antara 0 hingga 1.', pdf_url: '', pdf_external_url: '', video_url: '', sumber_links: [], urutan: 4, status: 'publish', updated_at: now }
       ],
       paket: [
         {
@@ -201,7 +224,7 @@ window.SITKA_MOCK = (function () {
         { id: 'admin-murid', label: 'Akun Murid', ikon: 'users' },
         { id: 'admin-wa', label: 'WA Fonnte & CRM', ikon: 'message-circle' },
         { id: 'admin-doc', label: 'Doc Engine QR', ikon: 'award' },
-        { id: 'admin-pengaturan', label: 'Keamanan & Migrasi', ikon: 'shield' }
+        { id: 'admin-pengaturan', label: 'Pengaturan', ikon: 'settings' }
       ];
     }
     return [
@@ -236,6 +259,9 @@ window.SITKA_MOCK = (function () {
       return { ok: true, data: { token: 'demo.' + u.id, me: u } };
     }
     if (a === 'auth.register') {
+      if (db.pengaturan.PENDAFTARAN_BUKA === 'TIDAK') {
+        return { ok: false, error: { code: 'FORBIDDEN', message: 'Pendaftaran akun baru saat ini ditutup sementara oleh Admin.' } };
+      }
       var em = String(p.email || '').trim().toLowerCase();
       if (!p.nama_lengkap || !em || String(p.password || '').length < 8) {
         return { ok: false, error: { code: 'VALIDATION', message: 'Lengkapi nama, email valid, dan kata sandi min. 8 karakter.' } };
@@ -298,18 +324,42 @@ window.SITKA_MOCK = (function () {
     if (a === 'materi.list') {
       var mq = String(p.q || '').toLowerCase();
       var mm = db.materi.filter(function (m) {
+        if (user.role === 'murid' && m.status !== 'publish') return false;
+        if (user.role === 'admin' && p.status && m.status !== p.status) return false;
         if (p.mapel && m.mata_pelajaran !== p.mapel) return false;
-        if (mq && (m.judul_materi + ' ' + m.ringkasan).toLowerCase().indexOf(mq) === -1) return false;
+        var hasPdf = !!(m.pdf_url || m.pdf_external_url);
+        var hasVid = !!m.video_url;
+        var hasLk = Array.isArray(m.sumber_links) && m.sumber_links.length > 0;
+        if (p.tipe_lampiran === 'pdf' && !hasPdf) return false;
+        if (p.tipe_lampiran === 'video' && !hasVid) return false;
+        if (p.tipe_lampiran === 'link' && !hasLk) return false;
+        if (mq && (m.judul_materi + ' ' + m.ringkasan + ' ' + m.mata_pelajaran).toLowerCase().indexOf(mq) === -1) return false;
         return true;
-      });
+      }).sort(function (x, y) { return (Number(x.urutan) || 999) - (Number(y.urutan) || 999); });
       return { ok: true, data: pag(mm, p.page, p.perPage || 6) };
     }
     if (a === 'materi.simpan') {
-      var item = Object.assign({ id: 'MAT-' + Date.now().toString().slice(-4), status: 'publish', urutan: db.materi.length + 1, updated_at: new Date().toISOString() }, p);
+      var pdfFinal = p.pdf_external_url || (p.pdf_base64 ? ('data:application/pdf;base64,' + p.pdf_base64) : '');
+      var item = Object.assign({
+        id: 'MAT-' + Date.now().toString().slice(-4),
+        status: 'publish',
+        urutan: db.materi.length + 1,
+        sumber_links: Array.isArray(p.sumber_links) ? p.sumber_links : [],
+        updated_at: new Date().toISOString()
+      }, p, {
+        pdf_url: p.hapus_pdf ? (p.pdf_external_url || '') : (pdfFinal || (p.id ? ((db.materi.find(function (m) { return m.id === p.id; }) || {}).pdf_url || '') : ''))
+      });
       var idx = db.materi.findIndex(function (m) { return m.id === p.id; });
-      if (idx > -1) db.materi[idx] = Object.assign(db.materi[idx], p); else db.materi.push(item);
+      if (idx > -1) db.materi[idx] = Object.assign(db.materi[idx], item); else db.materi.push(item);
       save(db);
       return { ok: true, data: item };
+    }
+    if (a === 'materi.hapus') {
+      var mIds = Array.isArray(p.ids) ? p.ids : (p.id ? [p.id] : []);
+      var m0 = db.materi.length;
+      db.materi = db.materi.filter(function (m) { return mIds.indexOf(m.id) === -1; });
+      save(db);
+      return { ok: true, data: { dihapus: m0 - db.materi.length } };
     }
     if (a === 'paket.list') {
       var pq = String(p.q || '').toLowerCase();
@@ -649,13 +699,99 @@ window.SITKA_MOCK = (function () {
       return { ok: true, data: res };
     }
     if (a === 'admin.users') {
-      return { ok: true, data: pag(db.users, p.page, p.perPage || 10) };
+      var uq = String(p.q || '').toLowerCase();
+      var uFlt = db.users.filter(function (x) {
+        if (p.role && x.role !== p.role) return false;
+        if (p.kelas && String(x.kelas || '').toUpperCase().indexOf(String(p.kelas).toUpperCase()) !== 0) return false;
+        if (p.status_aktif && x.status_aktif !== p.status_aktif) return false;
+        if (p.auth_provider && x.auth_provider !== p.auth_provider) return false;
+        if (uq && (x.nama_lengkap + ' ' + x.email + ' ' + x.asal_sekolah + ' ' + (x.no_wa || '')).toLowerCase().indexOf(uq) === -1) return false;
+        return true;
+      });
+      var uRes = pag(uFlt, p.page, p.perPage || 10);
+      uRes.ringkasan = {
+        total: db.users.length,
+        murid: db.users.filter(function (x) { return x.role === 'murid'; }).length,
+        aktif: db.users.filter(function (x) { return x.status_aktif === 'aktif'; }).length,
+        nonaktif: db.users.filter(function (x) { return x.status_aktif !== 'aktif'; }).length
+      };
+      return { ok: true, data: uRes };
     }
     if (a === 'admin.userUpdate') {
       var u = db.users.find(function (x) { return x.id === p.id; });
       if (u) Object.assign(u, p);
       save(db);
       return { ok: true, data: u };
+    }
+    if (a === 'admin.userSimpan') {
+      var uEm = String(p.email || '').trim().toLowerCase();
+      var dup = db.users.find(function (x) { return x.email.toLowerCase() === uEm && x.id !== p.id; });
+      if (dup) return { ok: false, error: { code: 'DUPLICATE', message: 'Email sudah digunakan akun lain.' } };
+      if (p.id) {
+        var uOld = db.users.find(function (x) { return x.id === p.id; });
+        if (uOld) {
+          Object.assign(uOld, { nama_lengkap: p.nama_lengkap, email: uEm, no_wa: p.no_wa || '', asal_sekolah: p.asal_sekolah || 'SMP/MTs', kelas: p.kelas || '9', role: p.role || 'murid', status_aktif: p.status_aktif || 'aktif' });
+          if (p.password) uOld.password = p.password;
+          save(db);
+          return { ok: true, data: { user: uOld } };
+        }
+      }
+      var sandiA = p.password || ('Sitka' + Math.floor(1000 + Math.random() * 9000));
+      var uNew = {
+        id: 'USR-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
+        nama_lengkap: p.nama_lengkap, email: uEm, no_wa: p.no_wa || '',
+        asal_sekolah: p.asal_sekolah || 'SMP/MTs', kelas: p.kelas || '9',
+        auth_provider: 'email', password: sandiA, role: p.role || 'murid', status_aktif: p.status_aktif || 'aktif',
+        created_at: new Date().toISOString()
+      };
+      db.users.unshift(uNew);
+      save(db);
+      return { ok: true, data: { user: uNew, sandi_awal: sandiA } };
+    }
+    if (a === 'admin.userImpor') {
+      var itemsImp = Array.isArray(p.items) ? p.items : [];
+      var prat = [], plus = 0, upd = 0, skip = 0;
+      itemsImp.forEach(function (it, idx) {
+        var emI = String(it.email || '').trim().toLowerCase();
+        if (!it.nama_lengkap || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emI)) {
+          skip++; prat.push({ baris: idx + 1, nama: it.nama_lengkap || '-', email: emI || '-', status: 'Tidak Valid' }); return;
+        }
+        var exU = db.users.find(function (x) { return x.email.toLowerCase() === emI; });
+        if (exU) {
+          if (!p.timpa_duplikat) { skip++; prat.push({ baris: idx + 1, nama: it.nama_lengkap, email: emI, status: 'Sudah Terdaftar' }); return; }
+          if (!p.dryRun) Object.assign(exU, { nama_lengkap: it.nama_lengkap, no_wa: it.no_wa || exU.no_wa, asal_sekolah: it.asal_sekolah || exU.asal_sekolah, kelas: it.kelas || exU.kelas });
+          upd++; prat.push({ baris: idx + 1, nama: it.nama_lengkap, email: emI, status: 'Perbarui Data' }); return;
+        }
+        if (!p.dryRun) {
+          db.users.push({
+            id: 'USR-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
+            nama_lengkap: it.nama_lengkap, email: emI, no_wa: it.no_wa || '', asal_sekolah: it.asal_sekolah || 'SMP/MTs', kelas: it.kelas || '9',
+            auth_provider: 'email', password: it.password || p.default_password || 'Sitka12345', role: 'murid', status_aktif: 'aktif', created_at: new Date().toISOString()
+          });
+        }
+        plus++; prat.push({ baris: idx + 1, nama: it.nama_lengkap, email: emI, status: 'Baru' });
+      });
+      if (!p.dryRun) save(db);
+      return { ok: true, data: { dryRun: !!p.dryRun, total: itemsImp.length, ditambah: plus, diperbarui: upd, dilewati: skip, pratinjau: prat } };
+    }
+    if (a === 'admin.userHapus') {
+      var uIds = Array.isArray(p.ids) ? p.ids : (p.id ? [p.id] : []);
+      var u0 = db.users.length;
+      db.users = db.users.filter(function (x) { return x.id === user.id || uIds.indexOf(x.id) === -1; });
+      save(db);
+      return { ok: true, data: { dihapus: u0 - db.users.length } };
+    }
+    if (a === 'admin.userResetPass') {
+      var uR = db.users.find(function (x) { return x.id === p.id; });
+      if (!uR) return { ok: false, error: { code: 'NOT_FOUND', message: 'Akun tidak ditemukan.' } };
+      var pb = p.password || ('Sitka' + Math.floor(1000 + Math.random() * 9000) + '!');
+      uR.password = pb;
+      uR.status_aktif = 'aktif';
+      save(db);
+      return { ok: true, data: { user: uR, password_baru: pb } };
+    }
+    if (a === 'admin.bersihkanCache') {
+      return { ok: true, data: { berhasil: true, waktu: new Date().toISOString() } };
     }
     if (a === 'admin.rahasiaGet') {
       return {
@@ -677,8 +813,21 @@ window.SITKA_MOCK = (function () {
       save(db);
       return { ok: true, data: { berhasil: true } };
     }
+    if (a === 'notif.simpanMatriks') {
+      db.pengaturan.NOTIF_WA_AKTIF = p.wa_aktif ? 'YA' : 'TIDAK';
+      db.pengaturan.NOTIF_EMAIL_AKTIF = p.email_aktif ? 'YA' : 'TIDAK';
+      if (p.matriks) db.matriks = p.matriks;
+      save(db);
+      return { ok: true, data: { berhasil: true } };
+    }
     if (a === 'notif.status') {
-      return { ok: true, data: { wa_aktif: db.pengaturan.NOTIF_WA_AKTIF === 'YA', email_aktif: db.pengaturan.NOTIF_EMAIL_AKTIF === 'YA', fonnte_terpasang: !!db.rahasia.FONNTE_TOKEN, fonnte_tersamar: db.rahasia.FONNTE_TOKEN ? 'FNT••••••xyz' : '', ringkasan: { antri: 0, terkirim: db.antrean.length, gagal: 0 }, antrean: pag(db.antrean, p.page, 10), blast: db.blast } };
+      var defMat = db.matriks || {
+        PENDAFTARAN_MASUK: { label: 'Pendaftaran murid baru berhasil', wa: true, email: true, subjek: 'Selamat Datang di SI-TKA SMP/MTs' },
+        KODE_AKSES_TERBIT: { label: 'Kode Khusus Pembuka Gembok Premium diterbitkan', wa: true, email: true, subjek: 'Kode Khusus Paket Simulasi Intensif TKA Siap Digunakan' },
+        HASIL_SIMULASI_TKA: { label: 'Hasil simulasi TKA selesai dinilai', wa: false, email: true, subjek: 'Hasil Simulasi TKA — {paket}' },
+        RESET_SANDI_MURID: { label: 'Reset kata sandi / pemulihan akun murid oleh Admin', wa: true, email: true, subjek: 'Pemulihan Akun & Kata Sandi Baru SI-TKA' }
+      };
+      return { ok: true, data: { wa_aktif: db.pengaturan.NOTIF_WA_AKTIF === 'YA', email_aktif: db.pengaturan.NOTIF_EMAIL_AKTIF === 'YA', fonnte_terpasang: !!db.rahasia.FONNTE_TOKEN, fonnte_tersamar: db.rahasia.FONNTE_TOKEN ? 'FNT••••••xyz' : '', matriks: defMat, ringkasan: { antri: 0, terkirim: db.antrean.length, gagal: 0 }, antrean: pag(db.antrean, p.page, 10), blast: db.blast } };
     }
     if (a === 'crm.list') return { ok: true, data: pag(db.crm, p.page, 10) };
     if (a === 'crm.sync') return { ok: true, data: { ditambah: 0, diperbarui: db.crm.length } };

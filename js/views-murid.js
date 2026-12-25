@@ -231,11 +231,11 @@
     role: 'murid',
     muat: function () { return [['materi.list', { page: 1, perPage: 6 }]]; },
     render: function (ctx) {
-      var page = ctx.st.page || 1, q = ctx.st.q || '', mapel = ctx.st.mapel || '';
-      return SI.Q('materi.list', { page: page, perPage: 6, q: q, mapel: mapel }).then(function (res) {
+      var page = ctx.st.page || 1, q = ctx.st.q || '', mapel = ctx.st.mapel || '', tipeLampiran = ctx.st.tipe || '';
+      return SI.Q('materi.list', { page: page, perPage: 6, q: q, mapel: mapel, tipe_lampiran: tipeLampiran }).then(function (res) {
         if (ctx.basi()) return;
         ctx.el.innerHTML =
-          '<div class="page-head"><div><h1>Materi Belajar & Modul Ringkas</h1><p>Pelajari konsep inti sebelum mengerjakan simulasi ujian TKA.</p></div></div>' +
+          '<div class="page-head"><div><h1>Materi Belajar & Modul Ringkas</h1><p>Akses bacaan konsep inti, modul PDF, video pembelajaran, dan tautan sumber belajar pilihan.</p></div></div>' +
           '<div class="toolbar"><div class="toolbar-group">' +
             '<input class="input input-search" id="cariMateri" value="' + esc(q) + '" placeholder="Cari judul atau ringkasan materi...">' +
             '<select class="select select-inline" id="fltMapel">' +
@@ -244,36 +244,89 @@
               '<option value="Literasi Membaca"' + (mapel === 'Literasi Membaca' ? ' selected' : '') + '>Literasi Membaca</option>' +
               '<option value="Literasi Sains"' + (mapel === 'Literasi Sains' ? ' selected' : '') + '>Literasi Sains</option>' +
             '</select>' +
+            '<select class="select select-inline" id="fltTipeMat">' +
+              '<option value="">Semua Format</option>' +
+              '<option value="pdf"' + (tipeLampiran === 'pdf' ? ' selected' : '') + '>Ada File PDF</option>' +
+              '<option value="video"' + (tipeLampiran === 'video' ? ' selected' : '') + '>Ada Video</option>' +
+              '<option value="link"' + (tipeLampiran === 'link' ? ' selected' : '') + '>Ada Tautan Sumber</option>' +
+            '</select>' +
           '</div></div>' +
           (res.items.length
             ? '<div class="grid-cards">' + res.items.map(function (m) {
+                var links = Array.isArray(m.sumber_links) ? m.sumber_links : [];
+                var chips = [];
+                if (m.pdf_url) chips.push('<span class="meta-chip">' + Ikon('file-text', 13) + '<span>PDF</span></span>');
+                if (m.video_url) chips.push('<span class="meta-chip">' + Ikon('video', 13) + '<span>Video</span></span>');
+                if (links.length) chips.push('<span class="meta-chip">' + Ikon('link', 13) + '<span>' + links.length + ' Link</span></span>');
+                if (!chips.length) chips.push('<span class="meta-chip">' + Ikon('book-open', 13) + '<span>Teks</span></span>');
                 return '<article class="card card-interactive">' +
                   '<div class="card-head"><span class="badge badge-info">' + esc(m.mata_pelajaran) + '</span><span class="badge badge-free">Gratis</span></div>' +
                   '<h3 class="card-title" style="margin-bottom:8px" title="' + esc(m.judul_materi) + '">' + esc(m.judul_materi) + '</h3>' +
-                  '<p class="card-desc">' + esc(m.ringkasan) + '</p>' +
+                  '<p class="card-desc">' + SI.formatMath(m.ringkasan) + '</p>' +
                   '<div class="card-foot">' +
-                    '<span class="meta-chip">' + Ikon('file-text', 13) + '<span>' + (m.pdf_url ? 'Modul PDF' : 'Ringkasan Teks') + '</span></span>' +
+                    '<div class="materi-chips">' + chips.join('') + '</div>' +
                     '<button type="button" class="btn btn-primary btn-sm" data-baca-materi="' + esc(m.id) + '">Pelajari</button>' +
                   '</div>' +
                 '</article>';
               }).join('') + '</div>' + SI.renderPagination(res.meta, 'mat')
-            : '<div class="empty-state"><div class="empty-ico">' + Ikon('book-open', 24) + '</div><h3>Materi Tidak Ditemukan</h3><p>Ubah kata kunci pencarian Anda.</p></div>');
+            : '<div class="empty-state"><div class="empty-ico">' + Ikon('book-open', 24) + '</div><h3>Materi Tidak Ditemukan</h3><p>Ubah kata kunci atau filter format lampiran.</p></div>');
 
         ctx.nanti(function () {
           document.getElementById('cariMateri').addEventListener('input', SI.debounce(function (e) { ctx.st.q = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); }, 300));
           document.getElementById('fltMapel').addEventListener('change', function (e) { ctx.st.mapel = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
+          document.getElementById('fltTipeMat').addEventListener('change', function (e) { ctx.st.tipe = e.target.value; ctx.st.page = 1; SI.Router.muatUlang(); });
           ctx.el.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { ctx.st.page = Number(b.getAttribute('data-pg')); SI.Router.muatUlang(); }); });
           ctx.el.querySelectorAll('[data-baca-materi]').forEach(function (b) {
             b.addEventListener('click', function () {
               var m = res.items.find(function (x) { return x.id === b.getAttribute('data-baca-materi'); });
               if (!m) return;
+              var vid = SI.urlEmbedVideo(m.video_url);
+              var pdfLink = m.pdf_url ? SI.urlAman(m.pdf_url) : '';
+              var links = Array.isArray(m.sumber_links) ? m.sumber_links : [];
+
+              var vidHtml = '';
+              if (vid) {
+                if (vid.jenis === 'mp4') {
+                  vidHtml = '<div style="margin-top:14px"><strong style="font-size:13.5px;display:block;margin-bottom:6px">Video Pembelajaran</strong>' +
+                    '<div class="video-box"><video controls preload="metadata" src="' + esc(vid.embedUrl) + '"></video></div>' +
+                    '<div style="margin-top:8px"><a class="btn btn-secondary btn-sm" href="' + esc(vid.linkUrl) + '" target="_blank" rel="noopener noreferrer">' + Ikon('external-link', 14) + '<span>Buka Video di Tab Baru</span></a></div></div>';
+                } else if (vid.embedUrl) {
+                  vidHtml = '<div style="margin-top:14px"><strong style="font-size:13.5px;display:block;margin-bottom:6px">Video Pembelajaran</strong>' +
+                    '<div class="video-box"><iframe src="' + esc(vid.embedUrl) + '" title="' + esc(m.judul_materi) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>' +
+                    '<div style="margin-top:8px"><a class="btn btn-secondary btn-sm" href="' + esc(vid.linkUrl) + '" target="_blank" rel="noopener noreferrer">' + Ikon('external-link', 14) + '<span>Buka Video di Tab Baru</span></a></div></div>';
+                } else {
+                  vidHtml = '<div style="margin-top:14px"><strong style="font-size:13.5px;display:block;margin-bottom:6px">Tautan Video Pembelajaran</strong>' +
+                    '<a class="btn btn-secondary btn-sm" href="' + esc(vid.linkUrl) + '" target="_blank" rel="noopener noreferrer">' + Ikon('video', 15) + '<span>Tonton Video Pembelajaran</span></a></div>';
+                }
+              }
+
+              var pdfHtml = '';
+              if (pdfLink) {
+                pdfHtml = '<div style="margin-top:14px"><strong style="font-size:13.5px;display:block;margin-bottom:6px">Berkas Modul PDF</strong>' +
+                  '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+                    '<a class="btn btn-secondary btn-sm" href="' + esc(pdfLink) + '" target="_blank" rel="noopener noreferrer">' + Ikon('download', 15) + '<span>Buka / Unduh File PDF</span></a>' +
+                  '</div></div>';
+              }
+
+              var linksHtml = '';
+              if (links.length) {
+                linksHtml = '<div style="margin-top:14px"><strong style="font-size:13.5px;display:block;margin-bottom:6px">Sumber Belajar Tambahan (' + links.length + ')</strong>' +
+                  '<div class="sumber-link-list">' + links.map(function (lk) {
+                    var safeUrl = SI.urlAman(lk.url);
+                    return '<div class="sumber-link-item">' +
+                      '<div class="sumber-link-info"><strong>' + esc(lk.judul || 'Sumber Belajar') + '</strong><span>' + esc((lk.kategori || 'Tautan') + ' • ' + safeUrl) + '</span></div>' +
+                      '<a class="btn btn-primary btn-sm" href="' + esc(safeUrl) + '" target="_blank" rel="noopener noreferrer">' + Ikon('external-link', 14) + '<span>Buka</span></a>' +
+                    '</div>';
+                  }).join('') + '</div></div>';
+              }
+
               SI.Modal.buka({
                 judul: m.judul_materi,
                 html:
-                  '<span class="badge badge-info" style="margin-bottom:12px">' + esc(m.mata_pelajaran) + '</span>' +
-                  '<p style="color:var(--muted);margin-top:0">' + esc(m.ringkasan) + '</p>' +
-                  '<div class="card" style="background:var(--bg);white-space:pre-line;line-height:1.75">' + esc(m.konten_teks || 'Silakan unduh modul PDF di bawah.') + '</div>' +
-                  (m.pdf_url ? '<div style="margin-top:14px"><a class="btn btn-secondary btn-sm" href="' + esc(m.pdf_url) + '" target="_blank" rel="noopener">' + Ikon('download', 15) + '<span>Buka Modul PDF di Drive</span></a></div>' : ''),
+                  '<span class="badge badge-info" style="margin-bottom:10px">' + esc(m.mata_pelajaran) + '</span>' +
+                  '<p style="color:var(--muted);margin-top:0">' + SI.formatMath(m.ringkasan) + '</p>' +
+                  '<div class="card" style="background:var(--bg);white-space:pre-line;line-height:1.75">' + (m.konten_teks ? SI.formatMath(m.konten_teks) : 'Pelajari lampiran PDF, video, dan tautan sumber belajar di bawah ini.') + '</div>' +
+                  vidHtml + pdfHtml + linksHtml,
                 footer: '<a href="#/murid-paket" class="btn btn-primary" onclick="SI.Modal.tutup()">Lanjut ke Latihan Soal</a>'
               });
             });

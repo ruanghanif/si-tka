@@ -50,14 +50,16 @@
         var isMini = false;
         try { isMini = sessionStorage.getItem('sitka_sb_mini') === '1'; } catch (e) {}
 
+        var sbBrand = (boot && boot.branding && boot.branding.nama) || 'SI-TKA SMP/MTs';
+        var sbSub = (boot && boot.branding && boot.branding.subjudul) || (me.role === 'admin' ? 'Panel Administrator' : 'Portal Belajar Murid');
         root.innerHTML =
           '<div class="shell' + (isMini ? ' sb-mini' : '') + '" id="appShell">' +
             '<div class="sb-overlay" id="sbOverlay"></div>' +
             '<aside class="sidebar" id="sidebar" aria-label="Navigasi utama">' +
               '<div class="sb-brand">' +
                 '<img src="./icons/icon-192x192.png" alt="Logo SI-TKA" width="34" height="34">' +
-                '<div class="sb-brand-txt"><strong>' + esc((boot && boot.branding && boot.branding.nama) || 'SI-TKA SMP/MTs') + '</strong>' +
-                '<span>' + (me.role === 'admin' ? 'Panel Administrator' : 'Portal Belajar Murid') + '</span></div>' +
+                '<div class="sb-brand-txt"><strong>' + esc(sbBrand) + '</strong>' +
+                '<span>' + esc(me.role === 'admin' ? 'Panel Administrator' : sbSub) + '</span></div>' +
               '</div>' +
               '<nav class="sb-nav" id="sbNav">' + navHtml + '</nav>' +
               '<div class="sb-foot">' +

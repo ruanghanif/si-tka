@@ -894,8 +894,28 @@ window.SI = (function () {
     ]);
   }
 
+  function urlAman(raw) {
+    var u = String(raw || '').trim();
+    if (!u) return '';
+    return /^https?:\/\//i.test(u) ? u : ('https://' + u.replace(/^\/+/, ''));
+  }
+
+  function urlEmbedVideo(raw) {
+    var link = urlAman(raw);
+    if (!link) return null;
+    var yt = link.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (yt) return { jenis: 'youtube', embedUrl: 'https://www.youtube.com/embed/' + yt[1], linkUrl: link };
+    var gd = link.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]{10,})/);
+    if (gd) return { jenis: 'drive', embedUrl: 'https://drive.google.com/file/d/' + gd[1] + '/preview', linkUrl: link };
+    var vm = link.match(/vimeo\.com\/(\d+)/);
+    if (vm) return { jenis: 'vimeo', embedUrl: 'https://player.vimeo.com/video/' + vm[1], linkUrl: link };
+    if (/\.(mp4|webm|ogg)(\?|#|$)/i.test(link)) return { jenis: 'mp4', embedUrl: link, linkUrl: link };
+    return { jenis: 'link', embedUrl: '', linkUrl: link };
+  }
+
   return {
     esc: esc, formatMath: formatMath, debounce: debounce, hashData: hashData, formatRupiah: formatRupiah, formatTgl: formatTgl,
+    urlAman: urlAman, urlEmbedVideo: urlEmbedVideo,
     isDemoMode: isDemoMode, Toast: Toast, Modal: Modal, Sesi: Sesi, API: API, Data: Data, Q: Q, T: T,
     Router: Router, renderPagination: renderPagination, Charts: Charts, eksporCSV: eksporCSV,
     salinTeks: salinTeks, bacaFileBase64: bacaFileBase64, kompresGambar: kompresGambar, buatQrisSvgDataUrl: buatQrisSvgDataUrl, buatTemplateSoalDocx: buatTemplateSoalDocx
