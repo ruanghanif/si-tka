@@ -203,6 +203,27 @@
     }
   };
 
+  function pwFieldHtml(id, placeholder, autoComp) {
+    return '<div class="pw-wrap">' +
+      '<input class="input" id="' + id + '" type="password" required placeholder="' + esc(placeholder || '') + '"' + (autoComp ? (' autocomplete="' + esc(autoComp) + '"') : '') + '>' +
+      '<button type="button" class="pw-toggle" data-pw-toggle="' + id + '" title="Tampilkan kata sandi" aria-label="Tampilkan kata sandi" aria-pressed="false">' + Ikon('eye', 17) + '</button>' +
+    '</div>';
+  }
+  function ikatToggleSandi(root) {
+    (root || document).querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var inp = document.getElementById(btn.getAttribute('data-pw-toggle'));
+        if (!inp) return;
+        var tampil = inp.type === 'password';
+        inp.type = tampil ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', tampil ? 'true' : 'false');
+        btn.setAttribute('title', tampil ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        btn.setAttribute('aria-label', tampil ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        btn.innerHTML = Ikon(tampil ? 'eye-off' : 'eye', 17);
+      });
+    });
+  }
+
   // ---------- Helper Login 1-Trip Turbo2 (_sesudah) ----------
   function masukBerhasil(res) {
     SI.Sesi.simpan(res.data.token, res.data.me);
@@ -254,7 +275,7 @@
               (tab === 'login' ? (
                 '<form id="formLogin" novalidate>' +
                   '<div class="field"><label for="lgEmail">Email</label><input class="input" id="lgEmail" type="email" required placeholder="nama@sekolah.sch.id" autocomplete="email"></div>' +
-                  '<div class="field"><label for="lgPass">Kata Sandi</label><input class="input" id="lgPass" type="password" required placeholder="Masukkan kata sandi" autocomplete="current-password"></div>' +
+                  '<div class="field"><label for="lgPass">Kata Sandi</label>' + pwFieldHtml('lgPass', 'Masukkan kata sandi', 'current-password') + '</div>' +
                   '<div id="authErr" class="field-err" style="margin-bottom:10px"></div>' +
                   '<button type="submit" class="btn btn-primary btn-block" id="btnSubmitAuth">Masuk ke SI-TKA</button>' +
                 '</form>'
@@ -269,7 +290,7 @@
                     '<div class="field"><label for="rgEmail">Email</label><input class="input" id="rgEmail" type="email" required placeholder="email@contoh.com"></div>' +
                     '<div class="field"><label for="rgWa">No. WhatsApp</label><input class="input" id="rgWa" type="tel" placeholder="08xxxxxxxxxx"></div>' +
                   '</div>' +
-                  '<div class="field"><label for="rgPass">Kata Sandi (min. 8 karakter)</label><input class="input" id="rgPass" type="password" required placeholder="Minimal 8 karakter"></div>' +
+                  '<div class="field"><label for="rgPass">Kata Sandi (min. 8 karakter)</label>' + pwFieldHtml('rgPass', 'Minimal 8 karakter', 'new-password') + '</div>' +
                   '<div id="authErr" class="field-err" style="margin-bottom:10px"></div>' +
                   '<button type="submit" class="btn btn-primary btn-block" id="btnSubmitAuth">Daftar Akun Gratis</button>' +
                 '</form>'
@@ -305,6 +326,7 @@
         document.querySelectorAll('.seg-btn').forEach(function (b) {
           b.addEventListener('click', function () { ctx.st.tab = b.getAttribute('data-tab'); SI.Router.navigasi(); });
         });
+        ikatToggleSandi(ctx.el);
 
         var fLogin = document.getElementById('formLogin');
         if (fLogin) {
@@ -405,7 +427,7 @@
             '</div>' +
             '<form id="formDarurat">' +
               '<div class="field"><label for="drUser">Username Admin</label><input class="input" id="drUser" value="darurat" required></div>' +
-              '<div class="field"><label for="drPass">Kata Sandi Darurat</label><input class="input" id="drPass" type="password" required placeholder="Salin dari Log setupAppEnvironment()"></div>' +
+              '<div class="field"><label for="drPass">Kata Sandi Darurat</label>' + pwFieldHtml('drPass', 'Salin dari Log setupAppEnvironment()', 'current-password') + '</div>' +
               '<div id="drErr" class="field-err" style="margin-bottom:10px"></div>' +
               '<button type="submit" class="btn btn-primary btn-block" id="btnDr">Masuk Panel Admin</button>' +
             '</form>' +
@@ -414,6 +436,7 @@
         '</div>';
 
       ctx.nanti(function () {
+        ikatToggleSandi(ctx.el);
         document.getElementById('formDarurat').addEventListener('submit', function (e) {
           e.preventDefault();
           var err = document.getElementById('drErr'); err.textContent = '';

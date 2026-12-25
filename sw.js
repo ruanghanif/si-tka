@@ -3,19 +3,19 @@
  * Strategi: Cache-first + background refresh untuk aset statis saja.
  * API Google Apps Script (script.google.com / /exec) TIDAK PERNAH di-cache SW.
  */
-const CACHE_NAME = 'sitka-shell-v1.0.12';
+const CACHE_NAME = 'sitka-shell-v1.0.13';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
-  './css/style.css?v=1.0.12',
-  './js/config.js?v=1.0.12',
-  './js/ikon.js?v=1.0.12',
-  './js/core.js?v=1.0.12',
-  './js/mock.js?v=1.0.12',
-  './js/views-auth.js?v=1.0.12',
-  './js/views-murid.js?v=1.0.12',
-  './js/views-admin.js?v=1.0.12',
-  './js/app.js?v=1.0.12',
+  './css/style.css?v=1.0.13',
+  './js/config.js?v=1.0.13',
+  './js/ikon.js?v=1.0.13',
+  './js/core.js?v=1.0.13',
+  './js/mock.js?v=1.0.13',
+  './js/views-auth.js?v=1.0.13',
+  './js/views-murid.js?v=1.0.13',
+  './js/views-admin.js?v=1.0.13',
+  './js/app.js?v=1.0.13',
   './icons/favicon.svg',
   './icons/icon-192x192.png',
   './icons/icon-512x512.png',

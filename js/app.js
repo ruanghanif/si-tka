@@ -136,4 +136,59 @@
   }
 
   jadwalkanPoll();
+
+  // ---------- 5. Floating Scroll-to-Top & Scroll-to-Bottom Elegan ----------
+  (function initScrollDock_() {
+    var Ikon = window.Ikon;
+    if (!Ikon) return;
+    var dock = document.createElement('div');
+    dock.id = 'scrollDock';
+    dock.className = 'scroll-dock tersembunyi';
+    dock.setAttribute('aria-label', 'Navigasi gulir halaman');
+    dock.innerHTML =
+      '<button type="button" class="scroll-dock-btn" id="btnScrollTop" title="Gulir ke paling atas" aria-label="Gulir ke paling atas">' + Ikon('chevron-up', 17) + '</button>' +
+      '<div class="scroll-dock-sep" aria-hidden="true"></div>' +
+      '<button type="button" class="scroll-dock-btn" id="btnScrollBottom" title="Gulir ke paling bawah" aria-label="Gulir ke paling bawah">' + Ikon('chevron-down', 17) + '</button>';
+    document.body.appendChild(dock);
+
+    var btnTop = document.getElementById('btnScrollTop');
+    var btnBot = document.getElementById('btnScrollBottom');
+
+    function perbaruiDock() {
+      var inExam = SI.Router.aktif && SI.Router.aktif.id === 'ujian';
+      var modalAda = !!document.getElementById('modalBackdrop');
+      var doc = document.documentElement;
+      var scrollH = Math.max(doc.scrollHeight, document.body.scrollHeight || 0);
+      var viewH = window.innerHeight || doc.clientHeight || 0;
+      var maxScroll = scrollH - viewH;
+      var y = window.scrollY || doc.scrollTop || 0;
+
+      if (inExam || modalAda || maxScroll < 140) {
+        dock.classList.add('tersembunyi');
+        return;
+      }
+      dock.classList.remove('tersembunyi');
+      btnTop.disabled = y <= 60;
+      btnBot.disabled = y >= maxScroll - 40;
+    }
+
+    btnTop.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    btnBot.addEventListener('click', function () {
+      var scrollH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight || 0);
+      window.scrollTo({ top: scrollH, behavior: 'smooth' });
+    });
+
+    var jadwalkan = SI.debounce(perbaruiDock, 50);
+    window.addEventListener('scroll', perbaruiDock, { passive: true });
+    window.addEventListener('resize', jadwalkan, { passive: true });
+    window.addEventListener('hashchange', function () { setTimeout(perbaruiDock, 180); });
+
+    var rootEl = document.getElementById('appRoot');
+    if (rootEl && window.MutationObserver) {
+      new MutationObserver(jadwalkan).observe(rootEl, { childList: true, subtree: true });
+    }
+    setTimeout(perbaruiDock, 250);
+  })();
 })();
