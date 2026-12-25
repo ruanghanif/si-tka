@@ -509,9 +509,16 @@
     }
   });
 
-  // ---------- 5. RUANG UJIAN MODE TKA ASLI + JEDA TRANSISI ~60 MENIT ----------
+  // ---------- 5. RUANG UJIAN MODE TKA ASLI + AUTOSAVE LOCAL-FIRST & SINKRONISASI PERIODIK ----------
   var _examTimer = null;
-  function hentikanTimerUjian() { if (_examTimer) { clearInterval(_examTimer); _examTimer = null; } }
+  var _examSyncTimer = null;
+  function hentikanTimerUjian() {
+    if (_examTimer) { clearInterval(_examTimer); _examTimer = null; }
+  }
+  function hentikanSemuaTimerUjian() {
+    hentikanTimerUjian();
+    if (_examSyncTimer) { clearTimeout(_examSyncTimer); _examSyncTimer = null; }
+  }
 
   function formatJam(detik) {
     var s = Math.max(0, Math.floor(detik));
@@ -524,9 +531,20 @@
     tanpaShell: true,
     render: function (ctx) {
       window.Shell.terpasang = false;
-      hentikanTimerUjian();
+      hentikanSemuaTimerUjian();
       var paketId = ctx.param;
       if (!paketId) { location.hash = '#/murid-paket'; return; }
+
+      var draftKey = 'sitka_ujian_draft_' + (SI.Sesi.uid || 'guest') + '_' + paketId;
+      function bacaDraftLokal() {
+        try { return JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch (e) { return null; }
+      }
+      function tulisDraftLokal(payload) {
+        try { localStorage.setItem(draftKey, JSON.stringify(payload)); } catch (e) {}
+      }
+      function hapusDraftLokal() {
+        try { localStorage.removeItem(draftKey); } catch (e) {}
+      }
 
       return SI.T('ujian.mulai', { paket_id: paketId }).then(function (data) {
         if (ctx.basi()) return;
@@ -543,9 +561,88 @@
         var secIdx = Math.min(sectionNames.length - 1, Math.max(0, Number(sesi.section_aktif) || 0));
         var qIdx = 0;
 
-        var autoSave = SI.debounce(function () {
-          SI.T('ujian.simpanProgres', { riwayat_id: sesi.id, jawaban: jawaban, ragu: ragu }, { diam: true }).catch(function () {});
-        }, 1200);
+        // Pulihkan draf lokal dari localStorage jika berasal dari sesi yang sama (tahan refresh / F5)
+        var draftAwal = bacaDraftLokal();
+        var adaPerubahanLokal = false;
+        if (draftAwal && draftAwal.riwayat_id === sesi.id) {
+          if (draftAwal.jawaban && typeof draftAwal.jawaban === 'object') {
+            Object.assign(jawaban, draftAwal.jawaban);
+          }
+          if (draftAwal.ragu && typeof draftAwal.ragu === 'object') {
+            Object.assign(ragu, draftAwal.ragu);
+          }
+          if (Number(draftAwal.secIdx) === secIdx && Number(draftAwal.qIdx) >= 0) {
+            qIdx = Number(draftAwal.qIdx) || 0;
+          }
+          adaPerubahanLokal = !!draftAwal.dirty;
+        } else if (draftAwal && draftAwal.riwayat_id !== sesi.id) {
+          hapusDraftLokal();
+        }
+
+        var statusSinkron = adaPerubahanLokal
+          ? 'Tersimpan di perangkat (siap disinkronkan)'
+          : 'Tersimpan aman (perangkat & server)';
+
+        function perbaruiLabelSinkron(teks) {
+          statusSinkron = teks;
+          var elSync = document.getElementById('examSyncTxt');
+          if (elSync) elSync.textContent = teks;
+        }
+
+        function simpanKeLocalStorage(tandaiUbah) {
+          if (tandaiUbah) adaPerubahanLokal = true;
+          tulisDraftLokal({
+            riwayat_id: sesi.id,
+            paket_id: paketId,
+            jawaban: jawaban,
+            ragu: ragu,
+            secIdx: secIdx,
+            qIdx: qIdx,
+            dirty: adaPerubahanLokal,
+            updated_at: Date.now()
+          });
+          if (tandaiUbah) perbaruiLabelSinkron('Tersimpan di perangkat • Sinkron berkala');
+        }
+
+        // Interval sinkronisasi server tersebar alami 65–85 detik (dalam rentang 60–90 detik)
+        // agar 200 murid serentak tidak memukul server pada detik yang sama
+        var sedangSinkron = false;
+        function sinkronKeServer() {
+          if (!adaPerubahanLokal || sedangSinkron || sesi.status_pengerjaan === 'Selesai') return Promise.resolve();
+          if (!document.getElementById('examClockTxt') && !document.getElementById('jedaClock')) return Promise.resolve();
+          sedangSinkron = true;
+          perbaruiLabelSinkron('Menyinkronkan ke server...');
+          var snapJ = Object.assign({}, jawaban);
+          var snapR = Object.assign({}, ragu);
+          return SI.T('ujian.simpanProgres', { riwayat_id: sesi.id, jawaban: snapJ, ragu: snapR }, { diam: true }).then(function () {
+            // Hanya tandai bersih jika tidak ada klik baru selama proses kirim
+            if (JSON.stringify(jawaban) === JSON.stringify(snapJ) && JSON.stringify(ragu) === JSON.stringify(snapR)) {
+              adaPerubahanLokal = false;
+              simpanKeLocalStorage(false);
+            }
+            var jamStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            perbaruiLabelSinkron('Tersinkron ke server (' + jamStr + ')');
+          }).catch(function () {
+            perbaruiLabelSinkron('Tersimpan di perangkat (tunggu koneksi)');
+          }).finally(function () {
+            sedangSinkron = false;
+          });
+        }
+
+        function jadwalkanSinkronPeriodik() {
+          if (_examSyncTimer) clearTimeout(_examSyncTimer);
+          var jedaMs = 65000 + Math.floor(Math.random() * 20000);
+          _examSyncTimer = setTimeout(function () {
+            if (!document.getElementById('examClockTxt') && !document.getElementById('jedaClock')) return;
+            sinkronKeServer().then(jadwalkanSinkronPeriodik);
+          }, jedaMs);
+        }
+        jadwalkanSinkronPeriodik();
+        simpanKeLocalStorage(false);
+
+        function autoSave() {
+          simpanKeLocalStorage(true);
+        }
 
         function gambarLayarJeda(akhirIso, totalMenit) {
           hentikanTimerUjian();
@@ -598,6 +695,7 @@
             SI.T('ujian.lanjutSetelahJeda', { riwayat_id: sesi.id }).then(function () {
               sesi.status_pengerjaan = 'Sedang_Berjalan';
               qIdx = 0;
+              simpanKeLocalStorage(false);
               gambarUjian();
             }).catch(function (ex) { SI.Toast.warn(ex.message); });
           };
@@ -696,7 +794,7 @@
                       return '<button type="button" class="q-num ' + cls + '" data-qidx="' + idx + '">' + (idx + 1) + '</button>';
                     }).join('') +
                   '</div>' +
-                  '<div style="font-size:12px;color:var(--success);display:flex;align-items:center;gap:6px">' + Ikon('check', 14) + '<span>Jawaban tersimpan otomatis</span></div>' +
+                  '<div style="font-size:12px;color:var(--success);display:flex;align-items:center;gap:6px">' + Ikon('check', 14) + '<span id="examSyncTxt">' + esc(statusSinkron) + '</span></div>' +
                 '</aside>' +
               '</div>' +
             '</div>';
@@ -711,11 +809,17 @@
           }, 1000);
 
           function kumpulkan() {
-            hentikanTimerUjian();
+            hentikanSemuaTimerUjian();
             SI.T('ujian.selesai', { riwayat_id: sesi.id, jawaban: jawaban, ragu: ragu }).then(function () {
+              adaPerubahanLokal = false;
+              hapusDraftLokal();
+              SI.Data.hapusSemua();
               SI.Toast.ok('Ujian selesai! Menampilkan skor dan pembahasan.');
               location.hash = '#/murid-riwayat/' + sesi.id;
-            }).catch(function (ex) { SI.Toast.err(ex.message); });
+            }).catch(function (ex) {
+              jadwalkanSinkronPeriodik();
+              SI.Toast.err(ex.message);
+            });
           }
 
           document.getElementById('opsiList').addEventListener('click', function (e) {
@@ -755,25 +859,36 @@
             autoSave();
             gambarUjian();
           });
-          document.getElementById('btnPrevQ').addEventListener('click', function () { if (qIdx > 0) { qIdx--; gambarUjian(); } });
+          document.getElementById('btnPrevQ').addEventListener('click', function () {
+            if (qIdx > 0) { qIdx--; simpanKeLocalStorage(false); gambarUjian(); }
+          });
           var btnNext = document.getElementById('btnNextQ');
           if (btnNext) btnNext.addEventListener('click', function () {
             if (paket.cakupan_jeda === 'antar_soal' || paket.cakupan_jeda === 'keduanya') {
               qIdx++;
+              simpanKeLocalStorage(false);
               SI.T('ujian.masukJeda', { riwayat_id: sesi.id, next_section: secIdx, next_soal_idx: qIdx, jawaban: jawaban, ragu: ragu }).then(function (r) {
+                adaPerubahanLokal = false;
+                simpanKeLocalStorage(false);
+                perbaruiLabelSinkron('Tersinkron ke server');
                 gambarLayarJeda(r.waktu_jeda_berakhir, r.jeda_menit);
-              });
+              }).catch(function (ex) { qIdx--; simpanKeLocalStorage(false); SI.Toast.err(ex.message); });
             } else {
-              qIdx++; gambarUjian();
+              qIdx++; simpanKeLocalStorage(false); gambarUjian();
             }
           });
           var btnNextSec = document.getElementById('btnNextSec');
           if (btnNextSec) btnNextSec.addEventListener('click', function () {
-            secIdx++;
-            SI.T('ujian.masukJeda', { riwayat_id: sesi.id, next_section: secIdx, jawaban: jawaban, ragu: ragu }).then(function (r) {
+            var nextS = secIdx + 1;
+            SI.T('ujian.masukJeda', { riwayat_id: sesi.id, next_section: nextS, jawaban: jawaban, ragu: ragu }).then(function (r) {
+              secIdx = nextS;
+              qIdx = 0;
+              adaPerubahanLokal = false;
+              simpanKeLocalStorage(false);
+              perbaruiLabelSinkron('Tersinkron ke server (pindah bagian)');
               if (r.jeda_menit > 0) gambarLayarJeda(r.waktu_jeda_berakhir, r.jeda_menit);
-              else { qIdx = 0; gambarUjian(); }
-            });
+              else gambarUjian();
+            }).catch(function (ex) { SI.Toast.err(ex.message); });
           });
           var btnFin = document.getElementById('btnFinishSec');
           if (btnFin) btnFin.addEventListener('click', kumpulkan);
@@ -789,7 +904,7 @@
             document.getElementById('examNavPanel').classList.toggle('buka');
           });
           document.querySelectorAll('[data-qidx]').forEach(function (b) {
-            b.addEventListener('click', function () { qIdx = Number(b.getAttribute('data-qidx')); gambarUjian(); });
+            b.addEventListener('click', function () { qIdx = Number(b.getAttribute('data-qidx')); simpanKeLocalStorage(false); gambarUjian(); });
           });
         }
 
